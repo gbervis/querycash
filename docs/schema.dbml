@@ -1,0 +1,402 @@
+// Synthetic Supermarket Database
+// Logical Schema - Version 1
+//
+// This file defines the relational model of the synthetic
+// supermarket database. PostgreSQL-specific constraints and
+// implementation details are defined separately in /sql.
+
+Table sales {
+  sale_id bigint [pk, increment]
+
+  store_id bigint [not null]
+  loyalty_card_id bigint
+  employee_id bigint [not null]
+
+  sale_datetime timestamp [not null]
+  total_amount decimal(12,2) [not null]
+
+  created_at timestamp [not null]
+}
+
+Table sale_items {
+  sale_id bigint [not null]
+  line_number integer [not null]
+
+  product_id bigint [not null]
+
+  quantity decimal(10,3) [not null]
+  unit_price decimal(10,2) [not null]
+
+  indexes {
+    (sale_id, line_number) [pk]
+  }
+}
+
+Table inventory {
+  store_id bigint [not null]
+  product_id bigint [not null]
+
+  quantity decimal(12,3) [not null, default: 0]
+
+  updated_at timestamp [not null]
+
+  indexes {
+    (store_id, product_id) [pk]
+  }
+}
+
+Table products {
+  product_id bigint [pk, increment]
+  product_name varchar(150) [not null]
+  brand_id bigint [not null]
+  category_id bigint [not null]
+  barcode varchar(20) [unique]
+  package_quantity decimal(10,2)
+  package_unit varchar(20)
+  is_active boolean [not null, default: true]
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table brands {
+  brand_id bigint [pk, increment]
+  brand_name varchar(100) [not null, unique]
+  
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table categories {
+  category_id bigint [pk, increment]
+  category_name varchar(100) [not null, unique]
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table suppliers {
+  supplier_id bigint [pk, increment]
+  supplier_name varchar(150) [not null]
+  is_active boolean [not null, default: true]
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table product_prices {
+  product_price_id bigint [pk, increment]
+  product_id bigint [not null]
+  price decimal(10,2) [not null]
+  valid_from timestamp [not null]
+  valid_to timestamp
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table product_suppliers {
+  product_id bigint [not null]
+  supplier_id bigint [not null]
+  supplier_product_code varchar(50)
+  valid_from timestamp [not null]
+  valid_to timestamp
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+
+  indexes {
+    (product_id, supplier_id, valid_from) [pk]
+  }
+}
+
+Table customers {
+  customer_id bigint [pk, increment]
+  first_name varchar(100) [not null]
+  last_name varchar(150) [not null]
+  birth_date date
+  email varchar(150)
+  phone varchar(30)
+  is_active boolean [not null, default: true]
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table loyalty_cards {
+  card_id bigint [pk, increment]
+  customer_id bigint [not null]
+
+  issued_at timestamp [not null]
+  expires_at timestamp
+  is_active boolean [not null, default: true]
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table stores {
+  store_id bigint [pk, increment]
+  store_name varchar(100) [not null]
+
+  address varchar(200)
+  city varchar(100)
+  postal_code varchar(20)
+
+  is_active boolean [not null, default: true]
+  
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table employee_roles {
+  role_id bigint [pk, increment]
+  role_name varchar(100) [not null, unique]
+
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+}
+
+Table employees {
+  employee_id bigint [pk, increment]
+
+  first_name varchar(100) [not null]
+  last_name varchar(150) [not null]
+
+  store_id bigint [not null]
+  role_id bigint [not null]
+
+  hire_date date [not null]
+  termination_date date
+
+  is_active boolean [not null, default: true]
+  
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table purchase_orders {
+  purchase_order_id bigint [pk, increment]
+
+  supplier_id bigint [not null]
+  store_id bigint [not null]
+
+  order_date date [not null]
+  expected_delivery_date date
+
+  status varchar(20) [not null]
+
+  total_amount decimal(12,2) [not null]
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+}
+
+Table purchase_order_items {
+  purchase_order_id bigint [not null]
+  line_number integer [not null]
+
+  product_id bigint [not null]
+
+  quantity decimal(12,3) [not null]
+  unit_price decimal(10,2) [not null]
+
+  indexes {
+    (purchase_order_id, line_number) [pk]
+  }
+}
+
+Table goods_receipts {
+  goods_receipt_id bigint [pk, increment]
+
+  purchase_order_id bigint [not null]
+  receipt_datetime timestamp [not null]
+
+  // for auditing purposes
+  created_at timestamp [not null]
+  created_by varchar(100) [not null]
+  updated_at timestamp
+  updated_by varchar(100)
+
+  indexes {
+    (goods_receipt_id, purchase_order_id) [unique]
+  }
+}
+
+Table goods_receipt_items {
+  goods_receipt_id bigint [not null]
+  line_number integer [not null]
+
+  purchase_order_id bigint [not null]
+  purchase_order_line_number integer [not null]
+
+  quantity decimal(12,3) [not null]
+
+  indexes {
+    (goods_receipt_id, line_number) [pk]
+  }
+}
+
+Table returns {
+  return_id bigint [pk, increment]
+
+  sale_id bigint [not null]
+
+  created_by_employee_id bigint [not null]
+  approved_by_employee_id bigint [not null]
+
+  return_datetime timestamp [not null]
+  total_amount decimal(12,2) [not null]
+
+  created_at timestamp [not null]
+
+  indexes {
+    (return_id, sale_id) [unique]
+  }
+}
+
+Table return_items {
+  return_id bigint [not null]
+  line_number integer [not null]
+
+  sale_id bigint [not null]
+  sale_line_number integer [not null]
+
+  quantity decimal(12,3) [not null]
+  unit_price decimal(10,2) [not null]
+
+  return_to_stock boolean [not null]
+
+  indexes {
+    (return_id, line_number) [pk]
+  }
+}
+
+// 1. Base table
+Table inventory_movements {
+  movement_id bigint [pk, increment]
+  store_id bigint [not null]
+  product_id bigint [not null]
+
+  movement_type varchar(30) [not null] // 'SALE', 'RECEIPT', 'RETURN', etc.
+  quantity decimal(12,3) [not null]
+
+  movement_datetime timestamp [not null]
+  created_at timestamp [not null]
+}
+
+// 2. Intermediate tables
+Table movement_sales {
+  movement_id bigint [pk]
+  sale_id bigint [not null]
+  line_number integer [not null]
+  indexes {
+    (sale_id, line_number) [unique]
+  }
+}
+
+Table movement_goods_receipts {
+  movement_id bigint [pk]
+  goods_receipt_id bigint [not null]
+  line_number integer [not null]
+  indexes {
+    (goods_receipt_id, line_number) [unique]
+  }
+}
+
+Table movement_returns {
+  movement_id bigint [pk]
+  return_id bigint [not null]
+  line_number integer [not null]
+
+  indexes {
+    (return_id, line_number) [unique]
+    }
+}
+
+// Relations
+
+Ref: loyalty_cards.customer_id > customers.customer_id
+
+Ref: sale_items.sale_id > sales.sale_id [delete: cascade]
+Ref: sale_items.product_id > products.product_id
+Ref: sales.store_id > stores.store_id
+Ref: sales.employee_id > employees.employee_id
+
+Ref: purchase_orders.supplier_id > suppliers.supplier_id
+Ref: purchase_orders.store_id > stores.store_id
+
+Ref: purchase_order_items.purchase_order_id > purchase_orders.purchase_order_id
+Ref: purchase_order_items.product_id > products.product_id
+
+Ref: products.brand_id > brands.brand_id
+Ref: products.category_id > categories.category_id
+
+Ref: product_prices.product_id > products.product_id
+
+Ref: product_suppliers.product_id > products.product_id
+Ref: product_suppliers.supplier_id > suppliers.supplier_id
+
+Ref: employees.store_id > stores.store_id
+Ref: employees.role_id > employee_roles.role_id
+
+Ref: inventory.store_id > stores.store_id
+Ref: inventory.product_id > products.product_id
+
+Ref: sales.loyalty_card_id >? loyalty_cards.card_id
+
+Ref: inventory_movements.store_id > stores.store_id
+Ref: inventory_movements.product_id > products.product_id
+Ref: movement_sales.movement_id - inventory_movements.movement_id [delete: cascade]
+Ref: movement_goods_receipts.movement_id - inventory_movements.movement_id [delete: cascade]
+Ref: movement_returns.movement_id - inventory_movements.movement_id [delete: cascade]
+
+Ref: movement_sales.(sale_id, line_number) - sale_items.(sale_id, line_number) [delete: cascade]
+Ref: movement_returns.(return_id, line_number) - return_items.(return_id, line_number) [delete: cascade]
+
+Ref: goods_receipt_items.(purchase_order_id, purchase_order_line_number) > purchase_order_items.(purchase_order_id, line_number)
+
+Ref: return_items.(sale_id, sale_line_number) > sale_items.(sale_id, line_number)
+
+Ref: returns.created_by_employee_id > employees.employee_id
+Ref: returns.approved_by_employee_id > employees.employee_id
+
+Ref: return_items.(return_id, sale_id)
+  > returns.(return_id, sale_id)
+
+Ref: goods_receipt_items.(goods_receipt_id, purchase_order_id)
+  > goods_receipts.(goods_receipt_id, purchase_order_id)
+Ref: movement_goods_receipts.(goods_receipt_id, line_number) - goods_receipt_items.(goods_receipt_id, line_number) [delete: cascade]
