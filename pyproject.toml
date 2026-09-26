@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synthetic-database"
+version = "0.1.0"
+description = "A configurable synthetic supermarket database and business activity simulator."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg>=3.3,<4",
+    "keyring>=25.7,<26",
+    "python-dotenv>=1.2,<2",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
