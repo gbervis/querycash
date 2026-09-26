@@ -9,7 +9,7 @@ description = "A configurable synthetic supermarket database and business activi
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "psycopg>=3.3,<4",
+    "psycopg[binary]>=3.3,<4",
     "keyring>=25.7,<26",
     "python-dotenv>=1.2,<2",
 ]
