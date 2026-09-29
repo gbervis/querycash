@@ -1,4 +1,21 @@
+# main()
+#  │
+#  ├── get postgres password
+#  │
+#  ├── connect → postgres
+#  │      ├── roles
+#  │      ├── memberships
+#  │      └── create database
+#  │
+#  │   connection closes
+#  │
+#  └── connect → synthetic_supermarket
+#         │
+#         ├── SET ROLE synthetic_owner
+#         └── execute 01_tables.sql
+
 import os
+from pathlib import Path
 
 import keyring
 import psycopg
@@ -24,6 +41,8 @@ LOGIN_ROLES = {
     "customer_web": "synthetic_web",
 }
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+TABLES_SQL = PROJECT_ROOT / "sql" / "schema" / "01_tables.sql"
 
 load_dotenv()
 
@@ -50,7 +69,6 @@ def create_group_role(connection, role_name: str) -> None:
                     sql.Identifier(role_name)
                 )
             )
-
             print(f"Created role '{role_name}'.")
         else:
             cursor.execute(
@@ -58,7 +76,6 @@ def create_group_role(connection, role_name: str) -> None:
                     sql.Identifier(role_name)
                 )
             )
-
             print(f"Role '{role_name}' already exists.")
 
 
@@ -76,7 +93,6 @@ def create_login_role(
                     sql.Literal(password),
                 )
             )
-
             print(f"Created login role '{role_name}'.")
         else:
             print(f"Role '{role_name}' already exists.")
@@ -114,6 +130,26 @@ def create_database(connection, database_name: str) -> None:
     print(f"Created database '{database_name}'.")
 
 
+def execute_sql_file(
+    connection,
+    file_path: Path,
+) -> None:
+    sql_script = file_path.read_text(encoding="utf-8")
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            sql.SQL("SET ROLE {}").format(
+                sql.Identifier("synthetic_owner")
+            )
+        )
+
+        cursor.execute(sql_script)
+
+        cursor.execute("RESET ROLE")
+
+    print(f"Executed '{file_path.name}'.")
+
+
 def main() -> None:
     postgres_password = keyring.get_password(
         SERVICE_NAME,
@@ -135,6 +171,7 @@ def main() -> None:
             f"Password for '{HUMAN_USER}' was not found in keyring."
         )
 
+    # Bootstrap PostgreSQL roles and database
     with psycopg.connect(
         host=DB_HOST,
         port=DB_PORT,
@@ -173,6 +210,19 @@ def main() -> None:
         )
 
         create_database(connection, DB_NAME)
+
+    # Create the database schema
+    with psycopg.connect(
+        host=DB_HOST,
+        port=DB_PORT,
+        dbname=DB_NAME,
+        user="postgres",
+        password=postgres_password,
+    ) as connection:
+        execute_sql_file(
+            connection,
+            TABLES_SQL,
+        )
 
 
 if __name__ == "__main__":
