@@ -42,7 +42,10 @@ LOGIN_ROLES = {
 }
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-TABLES_SQL = PROJECT_ROOT / "sql" / "schema" / "01_tables.sql"
+SCHEMA_FILES = [
+    PROJECT_ROOT / "sql" / "schema" / "01_tables.sql",
+    PROJECT_ROOT / "sql" / "schema" / "02_constraints.sql",
+]
 
 load_dotenv()
 
@@ -219,10 +222,11 @@ def main() -> None:
         user="postgres",
         password=postgres_password,
     ) as connection:
-        execute_sql_file(
-            connection,
-            TABLES_SQL,
-        )
+        for file_path in SCHEMA_FILES:
+            execute_sql_file(
+                connection,
+                file_path,
+            )
 
 
 if __name__ == "__main__":
