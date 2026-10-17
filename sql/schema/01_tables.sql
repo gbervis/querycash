@@ -1,6 +1,6 @@
 CREATE TABLE brands (
     brand_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    brand_name varchar(100) NOT NULL,
+    brand_name varchar(100) NOT NULL UNIQUE,
     created_at timestamp NOT NULL,
     created_by varchar(100) NOT NULL,
     updated_at timestamp,
@@ -9,7 +9,7 @@ CREATE TABLE brands (
 
 CREATE TABLE categories (
     category_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    category_name varchar(100) NOT NULL,
+    category_name varchar(100) NOT NULL UNIQUE,
     created_at timestamp NOT NULL,
     created_by varchar(100) NOT NULL,
     updated_at timestamp,
@@ -39,6 +39,8 @@ CREATE TABLE stores (
     address varchar(200),
     city varchar(100),
     postal_code varchar(20),
+    store_format varchar(100),
+    opening_date date NOT NULL,
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamp NOT NULL,
     created_by varchar(100) NOT NULL,
@@ -51,7 +53,7 @@ CREATE TABLE products (
     product_name varchar(150) NOT NULL,
     brand_id bigint NOT NULL,
     category_id bigint NOT NULL,
-    barcode varchar(20),
+    barcode varchar(20) UNIQUE,
     package_quantity decimal(10,2),
     package_unit varchar(20),
     is_active boolean NOT NULL DEFAULT true,
@@ -68,6 +70,9 @@ CREATE TABLE customers (
     birth_date date,
     email varchar(150),
     phone varchar(30),
+    city varchar(150),
+    postal_code varchar(150),
+    marketing_opt_in boolean NOT NULL DEFAULT false,
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamp NOT NULL,
     created_by varchar(100) NOT NULL,
@@ -90,12 +95,27 @@ CREATE TABLE employees (
     updated_by varchar(100)
 );
 
+CREATE TABLE employment_contracts (
+    contract_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    employee_id bigint NOT NULL,
+    contract_type varchar(50) NOT NULL,
+    annual_salary decimal(12,2) NOT NULL,
+    weekly_hours decimal(5,2) NOT NULL,
+    start_date date NOT NULL,
+    end_date date,
+    created_at timestamp NOT NULL,
+    created_by varchar(100) NOT NULL,
+    updated_at timestamp,
+    updated_by varchar(100)
+);
+
 CREATE TABLE loyalty_cards (
     card_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     customer_id bigint NOT NULL,
     issued_at timestamp NOT NULL,
     expires_at timestamp,
     is_active boolean NOT NULL DEFAULT true,
+    loyalty_tier varchar(150),
     created_at timestamp NOT NULL,
     created_by varchar(100) NOT NULL,
     updated_at timestamp,
@@ -130,7 +150,10 @@ CREATE TABLE product_suppliers (
 CREATE TABLE inventory (
     store_id bigint NOT NULL,
     product_id bigint NOT NULL,
-    quantity decimal(12,3) NOT NULL DEFAULT 0,
+    stock_on_hand decimal(12,3) NOT NULL DEFAULT 0,
+    last_restock_date timestamp,
+    aisle_location varchar(50),
+    reorder_level decimal(12,3) NOT NULL DEFAULT 0,
     updated_at timestamp NOT NULL,
     PRIMARY KEY (store_id, product_id)
 );
@@ -184,6 +207,7 @@ CREATE TABLE sales (
     employee_id bigint NOT NULL,
     sale_datetime timestamp NOT NULL,
     total_amount decimal(12,2) NOT NULL,
+    payment_method varchar(150) NOT NULL,
     created_at timestamp NOT NULL
 );
 
