@@ -18,7 +18,7 @@ CREATE TABLE categories (
 
 CREATE TABLE employee_roles (
     role_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    role_name varchar(100) NOT NULL,
+    role_name varchar(100) NOT NULL UNIQUE,
     created_at timestamp NOT NULL,
     created_by varchar(100) NOT NULL
 );
@@ -68,10 +68,11 @@ CREATE TABLE customers (
     first_name varchar(100) NOT NULL,
     last_name varchar(150) NOT NULL,
     birth_date date,
+    gender varchar(30),
     email varchar(150),
     phone varchar(30),
     city varchar(150),
-    postal_code varchar(150),
+    postal_code varchar(20),
     marketing_opt_in boolean NOT NULL DEFAULT false,
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamp NOT NULL,
@@ -84,6 +85,8 @@ CREATE TABLE employees (
     employee_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     first_name varchar(100) NOT NULL,
     last_name varchar(150) NOT NULL,
+    birth_date date NOT NULL,
+    gender varchar(30),
     store_id bigint NOT NULL,
     role_id bigint NOT NULL,
     hire_date date NOT NULL,
@@ -207,7 +210,7 @@ CREATE TABLE sales (
     employee_id bigint NOT NULL,
     sale_datetime timestamp NOT NULL,
     total_amount decimal(12,2) NOT NULL,
-    payment_method varchar(150) NOT NULL,
+    payment_method varchar(50) NOT NULL,
     created_at timestamp NOT NULL
 );
 
@@ -247,6 +250,7 @@ CREATE TABLE return_items (
     sale_line_number integer NOT NULL,
     quantity decimal(12,3) NOT NULL,
     unit_price decimal(10,2) NOT NULL,
+    return_reason varchar(50) NOT NULL,
     return_to_stock boolean NOT NULL,
     PRIMARY KEY (return_id, line_number)
 );

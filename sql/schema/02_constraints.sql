@@ -13,6 +13,9 @@ ADD CONSTRAINT fk_products_category
 FOREIGN KEY (category_id)
 REFERENCES categories (category_id);
 
+ALTER TABLE products -- package quantity must be positive
+ADD CONSTRAINT chk_products_package_quantity
+CHECK (package_quantity IS NULL OR package_quantity > 0);
 
 -- Customers and loyalty cards
 ALTER TABLE loyalty_cards
@@ -32,11 +35,33 @@ ADD CONSTRAINT fk_employees_role
 FOREIGN KEY (role_id)
 REFERENCES employee_roles (role_id);
 
+ALTER TABLE employees -- termination_date after hire_date
+ADD CONSTRAINT chk_employees_dates
+CHECK (
+    termination_date IS NULL
+    OR termination_date >= hire_date
+);
+
 -- Employment contracts
 ALTER TABLE employment_contracts
 ADD CONSTRAINT fk_employment_contracts_employee
 FOREIGN KEY (employee_id)
 REFERENCES employees (employee_id);
+
+ALTER TABLE employment_contracts -- salary must be positive
+ADD CONSTRAINT chk_employment_contracts_salary
+CHECK (annual_salary >= 0);
+
+ALTER TABLE employment_contracts -- weekly_hours must be positive
+ADD CONSTRAINT chk_employment_contracts_weekly_hours
+CHECK (weekly_hours > 0);
+
+ALTER TABLE employment_contracts -- end_date after start_date
+ADD CONSTRAINT chk_employment_contracts_dates
+CHECK (
+    end_date IS NULL
+    OR end_date >= start_date
+);
 
 -- Product prices
 ALTER TABLE product_prices
@@ -44,6 +69,16 @@ ADD CONSTRAINT fk_product_prices_product
 FOREIGN KEY (product_id)
 REFERENCES products (product_id);
 
+ALTER TABLE product_prices -- price must be positive
+ADD CONSTRAINT chk_product_prices_price
+CHECK (price >= 0);
+
+ALTER TABLE product_prices
+ADD CONSTRAINT chk_product_prices_dates
+CHECK (
+    valid_to IS NULL
+    OR valid_to > valid_from
+);
 
 -- Product suppliers
 ALTER TABLE product_suppliers
@@ -56,6 +91,13 @@ ADD CONSTRAINT fk_product_suppliers_supplier
 FOREIGN KEY (supplier_id)
 REFERENCES suppliers (supplier_id);
 
+ALTER TABLE product_suppliers
+ADD CONSTRAINT chk_product_suppliers_dates
+CHECK (
+    valid_to IS NULL
+    OR valid_to > valid_from
+);
+
 
 -- Inventory
 ALTER TABLE inventory
@@ -67,6 +109,10 @@ ALTER TABLE inventory
 ADD CONSTRAINT fk_inventory_product
 FOREIGN KEY (product_id)
 REFERENCES products (product_id);
+
+ALTER TABLE inventory -- reorder_level must be positive
+ADD CONSTRAINT chk_inventory_reorder_level
+CHECK (reorder_level >= 0);
 
 -- ============================================================
 -- SALES
@@ -87,6 +133,10 @@ ADD CONSTRAINT fk_sales_employee
 FOREIGN KEY (employee_id)
 REFERENCES employees (employee_id);
 
+ALTER TABLE sales -- total_amount must be positive
+ADD CONSTRAINT chk_sales_total_amount
+CHECK (total_amount >= 0);
+
 ALTER TABLE sale_items
 ADD CONSTRAINT fk_sale_items_sale
 FOREIGN KEY (sale_id)
@@ -98,6 +148,21 @@ ADD CONSTRAINT fk_sale_items_product
 FOREIGN KEY (product_id)
 REFERENCES products (product_id);
 
+ALTER TABLE sale_items -- quantity must be positive
+ADD CONSTRAINT chk_sale_items_quantity
+CHECK (quantity > 0);
+
+ALTER TABLE sale_items -- unit_price must be positive
+ADD CONSTRAINT chk_sale_items_unit_price
+CHECK (unit_price >= 0);
+
+-- loyalty_cards
+ALTER TABLE loyalty_cards
+ADD CONSTRAINT chk_loyalty_cards_dates
+CHECK (
+    expires_at IS NULL
+    OR expires_at > issued_at
+);
 
 -- ============================================================
 -- PURCHASE ORDERS
@@ -113,6 +178,17 @@ ADD CONSTRAINT fk_purchase_orders_store
 FOREIGN KEY (store_id)
 REFERENCES stores (store_id);
 
+ALTER TABLE purchase_orders -- total_amount must be positive
+ADD CONSTRAINT chk_purchase_orders_total_amount
+CHECK (total_amount >= 0);
+
+ALTER TABLE purchase_orders -- expected_delivery_date after order_date
+ADD CONSTRAINT chk_purchase_orders_delivery_date
+CHECK (
+    expected_delivery_date IS NULL
+    OR expected_delivery_date >= order_date
+);
+
 ALTER TABLE purchase_order_items
 ADD CONSTRAINT fk_purchase_order_items_order
 FOREIGN KEY (purchase_order_id)
@@ -123,6 +199,13 @@ ADD CONSTRAINT fk_purchase_order_items_product
 FOREIGN KEY (product_id)
 REFERENCES products (product_id);
 
+ALTER TABLE purchase_order_items -- quantity must be positive
+ADD CONSTRAINT chk_purchase_order_items_quantity
+CHECK (quantity > 0);
+
+ALTER TABLE purchase_order_items -- unit_price must be positive
+ADD CONSTRAINT chk_purchase_order_items_unit_price
+CHECK (unit_price >= 0);
 
 -- ============================================================
 -- GOODS RECEIPTS
@@ -159,6 +242,9 @@ REFERENCES purchase_order_items (
     line_number
 );
 
+ALTER TABLE goods_receipt_items -- quantity must be positive
+ADD CONSTRAINT chk_goods_receipt_items_quantity
+CHECK (quantity > 0);
 
 -- ============================================================
 -- RETURNS
@@ -177,6 +263,10 @@ ALTER TABLE returns
 ADD CONSTRAINT fk_returns_created_by_employee
 FOREIGN KEY (created_by_employee_id)
 REFERENCES employees (employee_id);
+
+ALTER TABLE returns -- total_amount must be positive
+ADD CONSTRAINT chk_returns_total_amount
+CHECK (total_amount >= 0);
 
 ALTER TABLE returns
 ADD CONSTRAINT fk_returns_approved_by_employee
@@ -205,6 +295,14 @@ REFERENCES sale_items (
     line_number
 );
 
+ALTER TABLE return_items -- quantity must be positive
+ADD CONSTRAINT chk_return_items_quantity
+CHECK (quantity > 0);
+
+ALTER TABLE return_items -- unit_prices must be positive
+ADD CONSTRAINT chk_return_items_unit_price
+CHECK (unit_price >= 0);
+
 -- ============================================================
 -- INVENTORY MOVEMENTS
 -- ============================================================
@@ -219,6 +317,23 @@ ADD CONSTRAINT fk_inventory_movements_product
 FOREIGN KEY (product_id)
 REFERENCES products (product_id);
 
+ALTER TABLE inventory_movements -- quantity must be positive
+ADD CONSTRAINT chk_inventory_movements_quantity
+CHECK (quantity <> 0);
+
+ALTER TABLE inventory_movements
+ADD CONSTRAINT chk_inventory_movements_type
+CHECK (
+    movement_type IN ('SALE', 'RECEIPT', 'RETURN')
+);
+
+ALTER TABLE inventory_movements
+ADD CONSTRAINT chk_inventory_movements_sign
+CHECK (
+    (movement_type = 'SALE' AND quantity < 0)
+    OR
+    (movement_type IN ('RECEIPT', 'RETURN') AND quantity > 0)
+);
 
 -- Sale movements
 
