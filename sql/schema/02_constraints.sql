@@ -13,9 +13,9 @@ ADD CONSTRAINT fk_products_category
 FOREIGN KEY (category_id)
 REFERENCES categories (category_id);
 
-ALTER TABLE products -- package quantity must be positive
-ADD CONSTRAINT chk_products_package_quantity
-CHECK (package_quantity IS NULL OR package_quantity > 0);
+-- ALTER TABLE products -- package quantity must be positive
+-- ADD CONSTRAINT chk_products_package_quantity
+-- CHECK (package_quantity IS NULL OR package_quantity > 0);
 
 -- Customers and loyalty cards
 ALTER TABLE loyalty_cards
