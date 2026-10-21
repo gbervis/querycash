@@ -51,3 +51,8 @@ htmlcov/
 build/
 dist/
 *.egg-info/
+
+# -----------------------------
+# Raw Datasets
+# -----------------------------
+data/raw/
