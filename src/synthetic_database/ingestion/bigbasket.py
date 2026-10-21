@@ -94,3 +94,90 @@ def load_categories(
             category_ids[category_name] = category_id
 
     return category_ids
+
+def generate_ean13(product_number: int) -> str:
+    body = f"20{product_number:010d}"
+
+    if len(body) != 12:
+        raise ValueError(
+            f"Cannot generate EAN-13 from product number {product_number}"
+        )
+
+    digits = [int(digit) for digit in body]
+
+    checksum = (
+        10
+        - (
+            sum(digits[::2])
+            + 3 * sum(digits[1::2])
+        )
+        % 10
+    ) % 10
+
+    return f"{body}{checksum}"
+    
+def load_products(
+    conn: psycopg.Connection,
+    context: InitializationContext,
+    brand_ids: dict[str, int],
+    category_ids: dict[str, int],
+) -> dict[str, int]:
+    df = pd.read_csv(
+        BIGBASKET_PATH,
+        usecols=[
+            "ProductName",
+            "Brand",
+            "Category",
+            "Quantity",
+            "Absolute_Url",
+        ],
+    )
+
+    df["bigbasket_product_id"] = (
+        df["Absolute_Url"]
+        .str.extract(r"/pd/(\d+)/", expand=False)
+    )
+
+    product_ids = {}
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT current_user")
+        created_by = cur.fetchone()[0]
+
+        for row in df.itertuples(index=False):
+            created_at = context.advance()
+
+            cur.execute(
+                """
+                INSERT INTO products (
+                    product_name,
+                    brand_id,
+                    category_id,
+                    barcode,
+                    package_size,
+                    is_active,
+                    created_at,
+                    created_by
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING product_id
+                """,
+                (
+                    row.ProductName,
+                    brand_ids[row.Brand],
+                    category_ids[row.Category],
+                    generate_ean13(
+                        int(row.bigbasket_product_id)
+                    ),
+                    row.Quantity,
+                    True,
+                    created_at,
+                    created_by,
+                ),
+            )
+
+            product_id = cur.fetchone()[0]
+
+            product_ids[row.bigbasket_product_id] = product_id
+
+    return product_ids
