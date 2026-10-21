@@ -50,7 +50,7 @@ CREATE TABLE stores (
 
 CREATE TABLE products (
     product_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    product_name varchar(150) NOT NULL,
+    product_name varchar(255) NOT NULL,
     brand_id bigint NOT NULL,
     category_id bigint NOT NULL,
     barcode varchar(20) UNIQUE,
