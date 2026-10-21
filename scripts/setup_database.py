@@ -47,6 +47,10 @@ SCHEMA_FILES = [
     PROJECT_ROOT / "sql" / "schema" / "02_constraints.sql",
 ]
 
+PERMISSION_FILES = [
+    PROJECT_ROOT / "sql" / "setup" / "01_permissions.sql",
+]
+
 load_dotenv()
 
 DB_HOST = os.environ["DB_HOST"]
@@ -228,6 +232,11 @@ def main() -> None:
                 file_path,
             )
 
+        for file_path in PERMISSION_FILES:
+            execute_sql_file(
+                connection,
+                file_path,
+            )
 
 if __name__ == "__main__":
     main()
