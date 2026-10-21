@@ -1,0 +1,5 @@
+simulation:
+  start_datetime: null
+  end_datetime: null
+  scale: medium
+  random_seed: 42
