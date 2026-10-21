@@ -181,3 +181,52 @@ def load_products(
             product_ids[row.bigbasket_product_id] = product_id
 
     return product_ids
+
+def load_product_prices(
+    conn: psycopg.Connection,
+    context: InitializationContext,
+    product_ids: dict[str, int],
+) -> int:
+    df = pd.read_csv(
+        BIGBASKET_PATH,
+        usecols=[
+            "Price",
+            "Absolute_Url",
+        ],
+    )
+
+    df["bigbasket_product_id"] = (
+        df["Absolute_Url"]
+        .str.extract(r"/pd/(\d+)/", expand=False)
+    )
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT current_user")
+        created_by = cur.fetchone()[0]
+
+        for row in df.itertuples(index=False):
+            created_at = context.advance()
+
+            cur.execute(
+                """
+                INSERT INTO product_prices (
+                    product_id,
+                    price,
+                    valid_from,
+                    valid_to,
+                    created_at,
+                    created_by
+                )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    product_ids[row.bigbasket_product_id],
+                    row.Price,
+                    created_at,
+                    None,
+                    created_at,
+                    created_by,
+                ),
+            )
+
+    return len(df)

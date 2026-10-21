@@ -3,6 +3,7 @@ from synthetic_database.ingestion.bigbasket import (
     load_brands,
     load_categories,
     load_products,
+    load_product_prices,
 )
 from synthetic_database.initialization import InitializationContext
 from synthetic_database.simulation_config import load_simulation_config
@@ -37,9 +38,16 @@ def main() -> None:
             category_ids,
         )
 
+        product_price_count = load_product_prices(
+            conn,
+            context,
+            product_ids,
+        )
+    
     print(f"Loaded {len(brand_ids):,} brands.")
     print(f"Loaded {len(category_ids):,} categories.")
     print(f"Loaded {len(product_ids):,} products.")
+    print(f"Loaded {product_price_count:,} product prices.")
     print(
         f"Initialization completed at: "
         f"{context.current_datetime}"
