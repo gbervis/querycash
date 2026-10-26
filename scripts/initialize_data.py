@@ -23,6 +23,10 @@ from synthetic_database.generators.suppliers import (
     load_initial_suppliers,
 )
 
+from synthetic_database.generators.product_suppliers import (
+    load_initial_product_suppliers,
+)
+
 def main() -> None:
     config = load_simulation_config()
 
@@ -39,6 +43,11 @@ def main() -> None:
     admin03_context = InitializationContext.create(
         start_datetime=config.start_datetime,
         random_seed=config.random_seed + 2,
+    )
+
+    product_supplier_context = InitializationContext.create(
+        start_datetime=config.start_datetime,
+        random_seed=config.random_seed + 3,
     )
 
     print(f"Simulation start: {config.start_datetime}")
@@ -94,6 +103,13 @@ def main() -> None:
             admin03_context,
         )
 
+    with get_connection("admin03") as conn:
+        product_supplier_count = load_initial_product_suppliers(
+            conn,
+            product_supplier_context,
+            supplier_ids,
+        )
+
     print(f"Loaded {len(brand_ids):,} brands.")
     print(f"Loaded {len(category_ids):,} categories.")
     print(f"Loaded {len(product_ids):,} products.")
@@ -108,8 +124,11 @@ def main() -> None:
         f"Loaded {employee_count:,} employees "
         "and employment contracts."
     )
-
     print(f"Loaded {len(supplier_ids):,} suppliers.")
+    print(
+        f"Loaded {product_supplier_count:,} "
+        "product-supplier relationships."
+    )
 
 if __name__ == "__main__":
     main()
