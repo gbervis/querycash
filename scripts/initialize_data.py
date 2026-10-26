@@ -11,6 +11,9 @@ from synthetic_database.generators.stores import load_initial_stores
 from synthetic_database.initialization import InitializationContext
 from synthetic_database.simulation_config import load_simulation_config
 
+from synthetic_database.generators.employee_roles import (
+    load_employee_roles,
+)
 
 def main() -> None:
     config = load_simulation_config()
@@ -59,6 +62,11 @@ def main() -> None:
             config.start_datetime,
         )
 
+        role_ids = load_employee_roles(
+            conn,
+            admin02_context,
+        )
+
     print(f"Loaded {len(brand_ids):,} brands.")
     print(f"Loaded {len(category_ids):,} categories.")
     print(f"Loaded {len(product_ids):,} products.")
@@ -68,6 +76,7 @@ def main() -> None:
         f"Initialization completed at: "
         f"{admin02_context.current_datetime}"
     )
+    print(f"Loaded {len(role_ids):,} employee roles.")
 
 
 if __name__ == "__main__":
