@@ -19,6 +19,10 @@ from synthetic_database.generators.employees import (
     load_initial_employees,
 )
 
+from synthetic_database.generators.suppliers import (
+    load_initial_suppliers,
+)
+
 def main() -> None:
     config = load_simulation_config()
 
@@ -85,6 +89,11 @@ def main() -> None:
             role_ids,
         )
 
+        supplier_ids = load_initial_suppliers(
+            conn,
+            admin03_context,
+        )
+
     print(f"Loaded {len(brand_ids):,} brands.")
     print(f"Loaded {len(category_ids):,} categories.")
     print(f"Loaded {len(product_ids):,} products.")
@@ -99,6 +108,8 @@ def main() -> None:
         f"Loaded {employee_count:,} employees "
         "and employment contracts."
     )
+
+    print(f"Loaded {len(supplier_ids):,} suppliers.")
 
 if __name__ == "__main__":
     main()
