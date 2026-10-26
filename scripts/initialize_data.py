@@ -15,6 +15,10 @@ from synthetic_database.generators.employee_roles import (
     load_employee_roles,
 )
 
+from synthetic_database.generators.employees import (
+    load_initial_employees,
+)
+
 def main() -> None:
     config = load_simulation_config()
 
@@ -26,6 +30,11 @@ def main() -> None:
     admin02_context = InitializationContext.create(
         start_datetime=config.start_datetime,
         random_seed=config.random_seed + 1,
+    )
+
+    admin03_context = InitializationContext.create(
+        start_datetime=config.start_datetime,
+        random_seed=config.random_seed + 2,
     )
 
     print(f"Simulation start: {config.start_datetime}")
@@ -67,6 +76,15 @@ def main() -> None:
             admin02_context,
         )
 
+    with get_connection("admin03") as conn:
+        employee_count = load_initial_employees(
+            conn,
+            admin03_context,
+            config.start_datetime,
+            store_ids,
+            role_ids,
+        )
+
     print(f"Loaded {len(brand_ids):,} brands.")
     print(f"Loaded {len(category_ids):,} categories.")
     print(f"Loaded {len(product_ids):,} products.")
@@ -77,7 +95,10 @@ def main() -> None:
         f"{admin02_context.current_datetime}"
     )
     print(f"Loaded {len(role_ids):,} employee roles.")
-
+    print(
+        f"Loaded {employee_count:,} employees "
+        "and employment contracts."
+    )
 
 if __name__ == "__main__":
     main()
