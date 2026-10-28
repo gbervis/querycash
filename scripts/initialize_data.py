@@ -27,6 +27,10 @@ from synthetic_database.generators.product_suppliers import (
     load_initial_product_suppliers,
 )
 
+from synthetic_database.generators.customers import (
+    load_initial_customers,
+)
+
 def main() -> None:
     config = load_simulation_config()
 
@@ -50,6 +54,11 @@ def main() -> None:
         random_seed=config.random_seed + 3,
     )
 
+    customer_context = InitializationContext.create(
+        start_datetime=config.start_datetime,
+        random_seed=config.random_seed + 4,
+    )
+
     print(f"Simulation start: {config.start_datetime}")
     print("Initializing database data...")
 
@@ -58,11 +67,13 @@ def main() -> None:
             conn,
             admin01_context,
         )
+        print(f"Loaded {len(brand_ids):,} brands.")
 
         category_ids = load_categories(
             conn,
             admin01_context,
         )
+        print(f"Loaded {len(category_ids):,} categories.")
 
         product_ids = load_products(
             conn,
@@ -70,6 +81,7 @@ def main() -> None:
             brand_ids,
             category_ids,
         )
+        print(f"Loaded {len(product_ids):,} products.")
 
     with get_connection("admin02") as conn:
         product_price_count = load_product_prices(
@@ -77,17 +89,20 @@ def main() -> None:
             admin02_context,
             product_ids,
         )
-        
+        print(f"Loaded {product_price_count:,} product prices.")
+
         store_ids = load_initial_stores(
             conn,
             admin02_context,
             config.start_datetime,
         )
+        print(f"Loaded {len(store_ids):,} stores.")
 
         role_ids = load_employee_roles(
             conn,
             admin02_context,
         )
+        print(f"Loaded {len(role_ids):,} employee roles.")
 
     with get_connection("admin03") as conn:
         employee_count = load_initial_employees(
@@ -97,11 +112,16 @@ def main() -> None:
             store_ids,
             role_ids,
         )
+        print(
+            f"Loaded {employee_count:,} employees "
+            "and employment contracts."
+        )
 
         supplier_ids = load_initial_suppliers(
             conn,
             admin03_context,
         )
+        print(f"Loaded {len(supplier_ids):,} suppliers.")
 
     with get_connection("admin03") as conn:
         product_supplier_count = load_initial_product_suppliers(
@@ -109,26 +129,34 @@ def main() -> None:
             product_supplier_context,
             supplier_ids,
         )
-
-    print(f"Loaded {len(brand_ids):,} brands.")
-    print(f"Loaded {len(category_ids):,} categories.")
-    print(f"Loaded {len(product_ids):,} products.")
-    print(f"Loaded {product_price_count:,} product prices.")
-    print(f"Loaded {len(store_ids):,} stores.")
-    print(
-        f"Initialization completed at: "
-        f"{admin02_context.current_datetime}"
-    )
-    print(f"Loaded {len(role_ids):,} employee roles.")
-    print(
-        f"Loaded {employee_count:,} employees "
-        "and employment contracts."
-    )
-    print(f"Loaded {len(supplier_ids):,} suppliers.")
     print(
         f"Loaded {product_supplier_count:,} "
         "product-supplier relationships."
     )
+
+    with get_connection("admin03") as conn:
+        (
+            customer_count,
+            loyalty_card_count,
+        ) = load_initial_customers(
+            conn,
+            customer_context,
+            config.start_datetime,
+        )
+    print(f"Loaded {customer_count:,} customers.")
+    print(f"Loaded {loyalty_card_count:,} loyalty cards.")
+
+
+    print(
+        f"Initialization completed at: "
+        f"{admin02_context.current_datetime}"
+    )
+
+
+
+
+
+
 
 if __name__ == "__main__":
     main()
