@@ -31,6 +31,10 @@ from synthetic_database.generators.customers import (
     load_initial_customers,
 )
 
+from synthetic_database.generators.inventory import (
+    load_initial_inventory,
+)
+
 def main() -> None:
     config = load_simulation_config()
 
@@ -57,6 +61,11 @@ def main() -> None:
     customer_context = InitializationContext.create(
         start_datetime=config.start_datetime,
         random_seed=config.random_seed + 4,
+    )
+
+    inventory_context = InitializationContext.create(
+        start_datetime=config.start_datetime,
+        random_seed=config.random_seed + 5,
     )
 
     print(f"Simulation start: {config.start_datetime}")
@@ -146,6 +155,13 @@ def main() -> None:
     print(f"Loaded {customer_count:,} customers.")
     print(f"Loaded {loyalty_card_count:,} loyalty cards.")
 
+    with get_connection("admin02") as conn:
+        inventory_count = load_initial_inventory(
+            conn,
+            inventory_context,
+            store_ids,
+        )
+    print(f"Loaded {inventory_count:,} inventory records.")
 
     print(
         f"Initialization completed at: "
