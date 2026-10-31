@@ -17,6 +17,7 @@ GENERATED_USERS = [
     "admin03",
     "business_app",
     "customer_web",
+    "test_runner",
 ]
 
 RESERVED_USERS = {

@@ -31,6 +31,7 @@ GROUP_ROLES = [
     "synthetic_business",
     "synthetic_web",
     "synthetic_auditor",
+    "synthetic_test",
 ]
 
 LOGIN_ROLES = {
@@ -39,6 +40,7 @@ LOGIN_ROLES = {
     "admin03": "synthetic_admin",
     "business_app": "synthetic_business",
     "customer_web": "synthetic_web",
+    "test_runner": "synthetic_test",
 }
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -236,17 +238,19 @@ def main() -> None:
                 file_path,
             )
 
+        for file_path in FUNCTION_FILES:
+            execute_sql_file(
+                connection,
+                file_path,
+            )
+
         for file_path in PERMISSION_FILES:
             execute_sql_file(
                 connection,
                 file_path,
             )
 
-        for file_path in FUNCTION_FILES:
-            execute_sql_file(
-                connection,
-                file_path,
-            )
+
 
 if __name__ == "__main__":
     main()
