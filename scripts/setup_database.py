@@ -51,6 +51,10 @@ PERMISSION_FILES = [
     PROJECT_ROOT / "sql" / "setup" / "01_permissions.sql",
 ]
 
+FUNCTION_FILES = [
+    PROJECT_ROOT / "sql" / "functions" / "record_sale.sql",
+]
+
 load_dotenv()
 
 DB_HOST = os.environ["DB_HOST"]
@@ -233,6 +237,12 @@ def main() -> None:
             )
 
         for file_path in PERMISSION_FILES:
+            execute_sql_file(
+                connection,
+                file_path,
+            )
+
+        for file_path in FUNCTION_FILES:
             execute_sql_file(
                 connection,
                 file_path,
