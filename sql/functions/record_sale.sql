@@ -22,15 +22,58 @@ DECLARE
     v_item jsonb;
 BEGIN
 
-    -- A sale must contain at least one item.
+    -- Validate sale items.
     IF p_items IS NULL
        OR jsonb_typeof(p_items) <> 'array'
        OR jsonb_array_length(p_items) = 0 THEN
-        RAISE EXCEPTION 'Sale must contain at least one item';
+        RAISE EXCEPTION
+            'Sale must contain at least one item';
     END IF;
 
 
-    -- Create the sale header.
+    -- Validate store.
+    IF NOT EXISTS (
+        SELECT 1
+        FROM stores
+        WHERE store_id = p_store_id
+          AND is_active = true
+    ) THEN
+        RAISE EXCEPTION
+            'Store % does not exist or is inactive',
+            p_store_id;
+    END IF;
+
+
+    -- Validate employee and store assignment.
+    IF NOT EXISTS (
+        SELECT 1
+        FROM employees
+        WHERE employee_id = p_employee_id
+          AND store_id = p_store_id
+          AND is_active = true
+    ) THEN
+        RAISE EXCEPTION
+            'Employee % does not exist, is inactive, or is not assigned to store %',
+            p_employee_id,
+            p_store_id;
+    END IF;
+
+
+    -- Validate loyalty card when provided.
+    IF p_loyalty_card_id IS NOT NULL
+       AND NOT EXISTS (
+            SELECT 1
+            FROM loyalty_cards
+            WHERE card_id = p_loyalty_card_id
+              AND is_active = true
+       ) THEN
+        RAISE EXCEPTION
+            'Loyalty card % does not exist or is inactive',
+            p_loyalty_card_id;
+    END IF;
+
+
+    -- Create sale header.
     INSERT INTO sales (
         store_id,
         loyalty_card_id,
@@ -53,7 +96,7 @@ BEGIN
     INTO v_sale_id;
 
 
-    -- Process each sale item.
+    -- Process sale items.
     FOR v_item IN
         SELECT value
         FROM jsonb_array_elements(p_items)
@@ -76,7 +119,7 @@ BEGIN
         END IF;
 
 
-        -- Get the price valid at the time of the sale.
+        -- Get price valid at sale time.
         SELECT price
         INTO v_unit_price
         FROM product_prices
@@ -115,7 +158,7 @@ BEGIN
         END IF;
 
 
-        -- Record the sale item.
+        -- Record sale item.
         INSERT INTO sale_items (
             sale_id,
             line_number,
