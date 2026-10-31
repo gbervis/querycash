@@ -18,5 +18,10 @@ dependencies = [
     "Faker>=37,<40",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<10",
+]
+
 [tool.setuptools.packages.find]
 where = ["src"]
