@@ -338,3 +338,32 @@ def simulate_sales_day(
             total_sales += 1
 
     return total_sales
+
+def simulate_sales(
+    conn: psycopg.Connection,
+    start_datetime: datetime,
+    end_datetime: datetime,
+    rng: random.Random,
+    scale: str = "medium",
+) -> int:
+    """Generate synthetic sales activity for a simulated date range."""
+
+    if end_datetime < start_datetime:
+        raise ValueError(
+            "end_datetime must be greater than or equal to start_datetime"
+        )
+
+    current_date = start_datetime
+    total_sales = 0
+
+    while current_date.date() <= end_datetime.date():
+        total_sales += simulate_sales_day(
+            conn=conn,
+            simulation_date=current_date,
+            rng=rng,
+            scale=scale,
+        )
+
+        current_date += timedelta(days=1)
+
+    return total_sales

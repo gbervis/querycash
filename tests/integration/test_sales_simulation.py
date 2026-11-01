@@ -5,6 +5,7 @@ from datetime import datetime
 
 from synthetic_database.simulation.sales import (
     generate_sale_time,
+    simulate_sales,
     simulate_sales_day,
 )
 
@@ -51,3 +52,33 @@ def test_simulate_sales_day_creates_sales_on_weekday(
     )
 
     assert total_sales > 0
+
+def test_simulate_sales_creates_sales_across_date_range(
+    db_connection,
+):
+    rng = random.Random(42)
+
+    total_sales = simulate_sales(
+        conn=db_connection,
+        start_datetime=datetime(2021, 1, 4),
+        end_datetime=datetime(2021, 1, 6),
+        rng=rng,
+        scale="small",
+    )
+
+    assert total_sales > 0
+
+
+def test_simulate_sales_rejects_invalid_date_range(
+    db_connection,
+):
+    rng = random.Random(42)
+
+    with pytest.raises(ValueError):
+        simulate_sales(
+            conn=db_connection,
+            start_datetime=datetime(2021, 1, 6),
+            end_datetime=datetime(2021, 1, 4),
+            rng=rng,
+            scale="small",
+        )
