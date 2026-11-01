@@ -1,0 +1,340 @@
+"""Synthetic sales activity generation.
+
+Simulation flow:
+
+    simulate_sale()
+        |
+        +-- selects a store
+        +-- selects an employee
+        +-- selects products
+        +-- generates quantities
+        +-- selects loyalty membership
+        +-- selects payment method
+        |
+        v
+    record_sale()
+        |
+        +-- determines valid prices
+        +-- creates the sale
+        +-- creates sale items
+        +-- updates inventory
+        +-- creates inventory movements
+        +-- calculates the final total
+
+Python simulates the business event, while PostgreSQL executes and protects
+the transactional operation.
+"""
+
+import random
+from datetime import datetime, timedelta
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+
+PAYMENT_METHODS = ("CARD", "CASH", "MOBILE")
+
+MIN_BASKET_SIZE = 1
+MAX_BASKET_SIZE = 10
+
+MIN_ITEM_QUANTITY = 1
+MAX_ITEM_QUANTITY = 4
+
+STORE_OPEN_HOUR = 8
+STORE_CLOSE_HOUR = 22
+
+DAILY_SALES_BY_FORMAT = {
+    "Convenience": 50,
+    "Medium Supermarket": 150,
+    "Large Supermarket": 300,
+}
+
+SCALE_MULTIPLIERS = {
+    "small": 0.1,
+    "medium": 1.0,
+    "large": 5.0,
+}
+
+WEEKDAY_HOUR_WEIGHTS = {
+    8: 1,
+    9: 1,
+    10: 2,
+    11: 2,
+    12: 3,
+    13: 3,
+    14: 2,
+    15: 2,
+    16: 2,
+    17: 4,
+    18: 4,
+    19: 4,
+    20: 2,
+    21: 2,
+}
+
+SATURDAY_HOUR_WEIGHTS = {
+    8: 1,
+    9: 1,
+    10: 4,
+    11: 4,
+    12: 4,
+    13: 4,
+    14: 3,
+    15: 3,
+    16: 3,
+    17: 3,
+    18: 3,
+    19: 3,
+    20: 1,
+    21: 1,
+}
+
+def generate_sale_time(
+    simulation_date: datetime,
+    rng: random.Random,
+) -> datetime:
+    """Generate a sale time based on the simulated day of week."""
+
+    weights = (
+        SATURDAY_HOUR_WEIGHTS
+        if simulation_date.weekday() == 5
+        else WEEKDAY_HOUR_WEIGHTS
+    )
+
+    hours = list(weights)
+    hour = rng.choices(
+        hours,
+        weights=[weights[h] for h in hours],
+        k=1,
+    )[0]
+
+    return simulation_date.replace(
+        hour=hour,
+        minute=rng.randrange(60),
+        second=rng.randrange(60),
+        microsecond=0,
+    )
+
+def simulate_sale(
+    conn: psycopg.Connection,
+    sale_datetime: datetime,
+    rng: random.Random,
+    store_id: int | None = None,
+) -> int:
+    """Generate and record one synthetic sale."""
+
+    with conn.cursor() as cursor:
+        # Select an active store with active employees.
+        cursor.execute(
+            """
+            SELECT DISTINCT s.store_id
+            FROM stores AS s
+            JOIN employees AS e
+                ON e.store_id = s.store_id
+            WHERE s.is_active = true
+              AND e.is_active = true;
+            """
+        )
+
+        store_ids = [row[0] for row in cursor.fetchall()]
+
+        if not store_ids:
+            raise RuntimeError("No active stores available for sales")
+
+        if store_id is None:
+            cursor.execute(
+                """
+                SELECT DISTINCT s.store_id
+                FROM stores AS s
+                JOIN employees AS e
+                    ON e.store_id = s.store_id
+                WHERE s.is_active = true
+                  AND e.is_active = true;
+                """
+            )
+        
+            store_ids = [row[0] for row in cursor.fetchall()]
+        
+            if not store_ids:
+                raise RuntimeError("No active stores available for sales")
+        
+            store_id = rng.choice(store_ids)
+
+        # Select an active employee from the chosen store.
+        cursor.execute(
+            """
+            SELECT employee_id
+            FROM employees
+            WHERE store_id = %s
+              AND is_active = true;
+            """,
+            (store_id,),
+        )
+
+        employee_ids = [row[0] for row in cursor.fetchall()]
+        employee_id = rng.choice(employee_ids)
+
+        # Select products currently stocked by the store.
+        cursor.execute(
+            """
+            SELECT i.product_id
+            FROM inventory AS i
+            JOIN products AS p
+                ON p.product_id = i.product_id
+            WHERE i.store_id = %s
+              AND p.is_active = true
+              AND EXISTS (
+                  SELECT 1
+                  FROM product_prices AS pp
+                  WHERE pp.product_id = i.product_id
+                    AND pp.valid_from <= %s
+                    AND (
+                        pp.valid_to IS NULL
+                        OR pp.valid_to > %s
+                    )
+              );
+            """,
+            (
+                store_id,
+                sale_datetime,
+                sale_datetime,
+            ),
+        )
+
+        product_ids = [row[0] for row in cursor.fetchall()]
+
+        if not product_ids:
+            raise RuntimeError(
+                f"No products available at store {store_id}"
+            )
+
+        basket_size = rng.randint(
+            MIN_BASKET_SIZE,
+            min(MAX_BASKET_SIZE, len(product_ids)),
+        )
+
+        selected_products = rng.sample(
+            product_ids,
+            basket_size,
+        )
+
+        items = [
+            {
+                "product_id": product_id,
+                "quantity": rng.randint(
+                    MIN_ITEM_QUANTITY,
+                    MAX_ITEM_QUANTITY,
+                ),
+            }
+            for product_id in selected_products
+        ]
+
+        # Some sales are associated with a loyalty member.
+        loyalty_card_id = None
+
+        if rng.random() < 0.5:
+            cursor.execute(
+                """
+                SELECT card_id
+                FROM loyalty_cards
+                WHERE is_active = true;
+                """
+            )
+
+            loyalty_cards = [row[0] for row in cursor.fetchall()]
+
+            if loyalty_cards:
+                loyalty_card_id = rng.choice(loyalty_cards)
+
+        payment_method = rng.choice(PAYMENT_METHODS)
+
+        cursor.execute(
+            """
+            SELECT record_sale(
+                %s,
+                %s,
+                %s,
+                %s,
+                %s,
+                %s
+            );
+            """,
+            (
+                store_id,
+                loyalty_card_id,
+                employee_id,
+                sale_datetime,
+                payment_method,
+                Jsonb(items),
+            ),
+        )
+
+        return cursor.fetchone()[0]
+
+def simulate_sales_day(
+    conn: psycopg.Connection,
+    simulation_date: datetime,
+    rng: random.Random,
+    scale: str = "medium",
+) -> int:
+    """Generate synthetic sales activity for one simulated day."""
+
+    if scale not in SCALE_MULTIPLIERS:
+        raise ValueError(f"Unsupported simulation scale: {scale}")
+
+    if simulation_date.weekday() == 6:
+        return 0
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                store_id,
+                store_format
+            FROM stores
+            WHERE is_active = true
+              AND opening_date <= %s
+            ORDER BY store_id;
+            """,
+            (simulation_date.date(),),
+        )
+
+        stores = cursor.fetchall()
+
+    total_sales = 0
+
+    for store_id, store_format in stores:
+        base_sales = DAILY_SALES_BY_FORMAT[store_format]
+
+        number_of_sales = max(
+            1,
+            round(base_sales * SCALE_MULTIPLIERS[scale]),
+        )
+
+        opening_time = simulation_date.replace(
+            hour=STORE_OPEN_HOUR,
+            minute=0,
+            second=0,
+            microsecond=0,
+        )
+
+        business_seconds = (
+            STORE_CLOSE_HOUR - STORE_OPEN_HOUR
+        ) * 60 * 60
+
+        sale_times = sorted(
+            generate_sale_time(simulation_date, rng)
+            for _ in range(number_of_sales)
+        )
+
+        for sale_datetime in sale_times:
+            simulate_sale(
+                conn=conn,
+                sale_datetime=sale_datetime,
+                rng=rng,
+                store_id=store_id,
+            )
+
+            total_sales += 1
+
+    return total_sales
