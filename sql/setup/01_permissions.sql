@@ -58,3 +58,15 @@ ALTER DEFAULT PRIVILEGES FOR ROLE synthetic_owner
 IN SCHEMA public
 GRANT EXECUTE ON FUNCTIONS
 TO synthetic_test;
+
+-- ============================================================
+-- Testing permissions
+-- ============================================================
+GRANT SELECT
+ON ALL TABLES IN SCHEMA public
+TO synthetic_business;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE synthetic_owner
+IN SCHEMA public
+GRANT SELECT ON TABLES
+TO synthetic_business;

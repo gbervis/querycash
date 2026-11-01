@@ -8,6 +8,8 @@ CREATE OR REPLACE FUNCTION record_sale(
 )
 RETURNS bigint
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_sale_id bigint;
