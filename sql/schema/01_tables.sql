@@ -142,6 +142,7 @@ CREATE TABLE product_suppliers (
     product_id bigint NOT NULL,
     supplier_id bigint NOT NULL,
     supplier_product_code varchar(50),
+    unit_cost decimal(10,2) NOT NULL,
     valid_from timestamp NOT NULL,
     valid_to timestamp,
     created_at timestamp NOT NULL,

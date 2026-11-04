@@ -1,8 +1,9 @@
 """Integration tests for the PostgreSQL create_purchase_order() function.
 
 These tests verify the core transactional behavior of purchase order creation,
-including order creation, order items, total calculation, input validation,
-supplier-product validation, and transaction rollback on failure.
+including order creation, order items, supplier cost usage, total calculation,
+input validation, supplier-product validation, and transaction rollback on
+failure.
 
 Tests run against the PostgreSQL database and are rolled back after each
 test to preserve the initialized simulation state.
@@ -15,7 +16,7 @@ from psycopg.types.json import Jsonb
 
 
 def get_valid_purchase_order_data(conn):
-    """Return valid store, supplier, and product data for a purchase order."""
+    """Return valid store, supplier, product, and unit cost data."""
 
     with conn.cursor() as cursor:
         cursor.execute(
@@ -23,7 +24,8 @@ def get_valid_purchase_order_data(conn):
             SELECT
                 ps.supplier_id,
                 i.store_id,
-                ps.product_id
+                ps.product_id,
+                ps.unit_cost
             FROM product_suppliers AS ps
             JOIN inventory AS i
                 ON i.product_id = ps.product_id
@@ -45,21 +47,24 @@ def get_valid_purchase_order_data(conn):
         row = cursor.fetchone()
 
     if row is None:
-        raise RuntimeError("No valid purchase order test data available")
+        raise RuntimeError(
+            "No valid purchase order test data available"
+        )
 
     return row
 
 
-def test_create_purchase_order_creates_order_and_items(db_connection):
-    supplier_id, store_id, product_id = get_valid_purchase_order_data(
-        db_connection
+def test_create_purchase_order_creates_order_and_items(
+    db_connection,
+):
+    supplier_id, store_id, product_id, unit_cost = (
+        get_valid_purchase_order_data(db_connection)
     )
 
     items = [
         {
             "product_id": product_id,
             "quantity": 10,
-            "unit_price": 5.50,
         }
     ]
 
@@ -123,24 +128,24 @@ def test_create_purchase_order_creates_order_and_items(db_connection):
         assert order_item is not None
         assert order_item[0] == product_id
         assert float(order_item[1]) == 10
-        assert float(order_item[2]) == 5.50
+        assert float(order_item[2]) == float(unit_cost)
 
 
-def test_create_purchase_order_calculates_total_amount(db_connection):
-    supplier_id, store_id, product_id = get_valid_purchase_order_data(
-        db_connection
+def test_create_purchase_order_calculates_total_amount(
+    db_connection,
+):
+    supplier_id, store_id, product_id, unit_cost = (
+        get_valid_purchase_order_data(db_connection)
     )
 
     items = [
         {
             "product_id": product_id,
             "quantity": 10,
-            "unit_price": 5.50,
         },
         {
             "product_id": product_id,
             "quantity": 3,
-            "unit_price": 2.25,
         },
     ]
 
@@ -175,20 +180,29 @@ def test_create_purchase_order_calculates_total_amount(db_connection):
 
         total_amount = cursor.fetchone()[0]
 
-    expected_total = (10 * 5.50) + (3 * 2.25)
+    expected_total = round(
+        (10 * float(unit_cost))
+        + (3 * float(unit_cost)),
+        2,
+    )
 
     assert float(total_amount) == expected_total
 
 
-def test_create_purchase_order_rejects_empty_items(db_connection):
-    supplier_id, store_id, _ = get_valid_purchase_order_data(
-        db_connection
+def test_create_purchase_order_rejects_empty_items(
+    db_connection,
+):
+    supplier_id, store_id, _, _ = (
+        get_valid_purchase_order_data(db_connection)
     )
 
     with db_connection.cursor() as cursor:
         with pytest.raises(
             RaiseException,
-            match="Purchase order must contain at least one item",
+            match=(
+                "Purchase order must contain "
+                "at least one item"
+            ),
         ):
             cursor.execute(
                 """
@@ -211,8 +225,8 @@ def test_create_purchase_order_rejects_empty_items(db_connection):
 def test_create_purchase_order_rejects_invalid_supplier_product(
     db_connection,
 ):
-    supplier_id, store_id, _ = get_valid_purchase_order_data(
-        db_connection
+    supplier_id, store_id, _, _ = (
+        get_valid_purchase_order_data(db_connection)
     )
 
     with db_connection.cursor() as cursor:
@@ -226,10 +240,12 @@ def test_create_purchase_order_rejects_invalid_supplier_product(
                   FROM product_suppliers AS ps
                   WHERE ps.product_id = p.product_id
                     AND ps.supplier_id = %s
-                    AND ps.valid_from <= TIMESTAMP '2021-01-04 00:00:00'
+                    AND ps.valid_from
+                        <= TIMESTAMP '2021-01-04 00:00:00'
                     AND (
                         ps.valid_to IS NULL
-                        OR ps.valid_to > TIMESTAMP '2021-01-04 00:00:00'
+                        OR ps.valid_to
+                            > TIMESTAMP '2021-01-04 00:00:00'
                     )
               )
             LIMIT 1;
@@ -261,7 +277,6 @@ def test_create_purchase_order_rejects_invalid_supplier_product(
                             {
                                 "product_id": invalid_product_id,
                                 "quantity": 10,
-                                "unit_price": 5.50,
                             }
                         ]
                     ),
@@ -269,10 +284,15 @@ def test_create_purchase_order_rejects_invalid_supplier_product(
             )
 
 
-def test_create_purchase_order_rolls_back_on_failure(db_connection):
-    supplier_id, store_id, valid_product_id = (
-        get_valid_purchase_order_data(db_connection)
-    )
+def test_create_purchase_order_rolls_back_on_failure(
+    db_connection,
+):
+    (
+        supplier_id,
+        store_id,
+        valid_product_id,
+        _,
+    ) = get_valid_purchase_order_data(db_connection)
 
     with db_connection.cursor() as cursor:
         cursor.execute(
@@ -285,10 +305,12 @@ def test_create_purchase_order_rolls_back_on_failure(db_connection):
                   FROM product_suppliers AS ps
                   WHERE ps.product_id = p.product_id
                     AND ps.supplier_id = %s
-                    AND ps.valid_from <= TIMESTAMP '2021-01-04 00:00:00'
+                    AND ps.valid_from
+                        <= TIMESTAMP '2021-01-04 00:00:00'
                     AND (
                         ps.valid_to IS NULL
-                        OR ps.valid_to > TIMESTAMP '2021-01-04 00:00:00'
+                        OR ps.valid_to
+                            > TIMESTAMP '2021-01-04 00:00:00'
                     )
               )
             LIMIT 1;
@@ -304,9 +326,12 @@ def test_create_purchase_order_rolls_back_on_failure(db_connection):
             FROM purchase_orders;
             """
         )
+
         orders_before = cursor.fetchone()[0]
 
-        cursor.execute("SAVEPOINT before_failed_purchase_order;")
+        cursor.execute(
+            "SAVEPOINT before_failed_purchase_order;"
+        )
 
         with pytest.raises(
             RaiseException,
@@ -330,19 +355,20 @@ def test_create_purchase_order_rolls_back_on_failure(db_connection):
                             {
                                 "product_id": valid_product_id,
                                 "quantity": 10,
-                                "unit_price": 5.50,
                             },
                             {
                                 "product_id": invalid_product_id,
                                 "quantity": 10,
-                                "unit_price": 5.50,
                             },
                         ]
                     ),
                 ),
             )
 
-        cursor.execute("ROLLBACK TO SAVEPOINT before_failed_purchase_order;")
+        cursor.execute(
+            "ROLLBACK TO SAVEPOINT "
+            "before_failed_purchase_order;"
+        )
 
         cursor.execute(
             """
@@ -350,6 +376,7 @@ def test_create_purchase_order_rolls_back_on_failure(db_connection):
             FROM purchase_orders;
             """
         )
+
         orders_after = cursor.fetchone()[0]
 
     assert orders_after == orders_before

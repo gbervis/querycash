@@ -22,12 +22,14 @@ BEGIN
     IF p_items IS NULL
        OR jsonb_typeof(p_items) <> 'array'
        OR jsonb_array_length(p_items) = 0 THEN
-        RAISE EXCEPTION 'Purchase order must contain at least one item';
+        RAISE EXCEPTION
+            'Purchase order must contain at least one item';
     END IF;
 
     IF p_expected_delivery_date IS NOT NULL
        AND p_expected_delivery_date < p_order_date THEN
-        RAISE EXCEPTION 'Expected delivery date cannot be before order date';
+        RAISE EXCEPTION
+            'Expected delivery date cannot be before order date';
     END IF;
 
     IF NOT EXISTS (
@@ -36,7 +38,9 @@ BEGIN
         WHERE store_id = p_store_id
           AND is_active = true
     ) THEN
-        RAISE EXCEPTION 'Store % does not exist or is inactive', p_store_id;
+        RAISE EXCEPTION
+            'Store % does not exist or is inactive',
+            p_store_id;
     END IF;
 
     IF NOT EXISTS (
@@ -45,7 +49,9 @@ BEGIN
         WHERE supplier_id = p_supplier_id
           AND is_active = true
     ) THEN
-        RAISE EXCEPTION 'Supplier % does not exist or is inactive', p_supplier_id;
+        RAISE EXCEPTION
+            'Supplier % does not exist or is inactive',
+            p_supplier_id;
     END IF;
 
     INSERT INTO purchase_orders (
@@ -77,29 +83,33 @@ BEGIN
     LOOP
         v_line_number := v_line_number + 1;
 
-        v_product_id := (v_item ->> 'product_id')::bigint;
-        v_quantity := (v_item ->> 'quantity')::numeric(12,3);
-        v_unit_price := (v_item ->> 'unit_price')::numeric(10,2);
+        v_product_id :=
+            (v_item ->> 'product_id')::bigint;
 
-        IF v_quantity IS NULL OR v_quantity <= 0 THEN
-            RAISE EXCEPTION 'Invalid quantity for product %', v_product_id;
+        v_quantity :=
+            (v_item ->> 'quantity')::numeric(12,3);
+
+        IF v_quantity IS NULL
+           OR v_quantity <= 0 THEN
+            RAISE EXCEPTION
+                'Invalid quantity for product %',
+                v_product_id;
         END IF;
 
-        IF v_unit_price IS NULL OR v_unit_price < 0 THEN
-            RAISE EXCEPTION 'Invalid unit price for product %', v_product_id;
-        END IF;
+        SELECT ps.unit_cost
+        INTO v_unit_price
+        FROM product_suppliers AS ps
+        WHERE ps.product_id = v_product_id
+          AND ps.supplier_id = p_supplier_id
+          AND ps.valid_from <= p_order_date::timestamp
+          AND (
+              ps.valid_to IS NULL
+              OR ps.valid_to > p_order_date::timestamp
+          )
+        ORDER BY ps.valid_from DESC
+        LIMIT 1;
 
-        IF NOT EXISTS (
-            SELECT 1
-            FROM product_suppliers
-            WHERE product_id = v_product_id
-              AND supplier_id = p_supplier_id
-              AND valid_from <= p_order_date::timestamp
-              AND (
-                  valid_to IS NULL
-                  OR valid_to > p_order_date::timestamp
-              )
-        ) THEN
+        IF v_unit_price IS NULL THEN
             RAISE EXCEPTION
                 'Product % is not supplied by supplier %',
                 v_product_id,
@@ -122,7 +132,11 @@ BEGIN
         );
 
         v_total_amount :=
-            v_total_amount + ROUND(v_quantity * v_unit_price, 2);
+            v_total_amount
+            + ROUND(
+                v_quantity * v_unit_price,
+                2
+            );
     END LOOP;
 
     UPDATE purchase_orders

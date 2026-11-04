@@ -6,6 +6,9 @@ from synthetic_database.initialization import InitializationContext
 MIN_CATEGORIES_PER_SUPPLIER = 1
 MAX_CATEGORIES_PER_SUPPLIER = 3
 
+MIN_PURCHASE_COST_RATIO = 0.55
+MAX_PURCHASE_COST_RATIO = 0.80
+
 
 def build_supplier_category_map(
     context: InitializationContext,
@@ -179,6 +182,28 @@ def load_initial_product_suppliers(
                 )
             )
 
+            cur.execute(
+                """
+                SELECT price
+                FROM product_prices
+                WHERE product_id = %s
+                ORDER BY valid_from DESC
+                LIMIT 1
+                """,
+                (product_id,),
+            )
+
+            retail_price = cur.fetchone()[0]
+
+            unit_cost = round(
+                float(retail_price)
+                * context.rng.uniform(
+                    MIN_PURCHASE_COST_RATIO,
+                    MAX_PURCHASE_COST_RATIO,
+                ),
+                2,
+            )
+
             valid_from = context.advance()
             created_at = context.advance()
 
@@ -188,13 +213,14 @@ def load_initial_product_suppliers(
                     product_id,
                     supplier_id,
                     supplier_product_code,
+                    unit_cost,
                     valid_from,
                     valid_to,
                     created_at,
                     created_by
                 )
                 VALUES (
-                    %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s,
                     %s, %s, %s
                 )
                 """,
@@ -202,6 +228,7 @@ def load_initial_product_suppliers(
                     product_id,
                     supplier_id,
                     supplier_product_code,
+                    unit_cost,
                     valid_from,
                     None,
                     created_at,
