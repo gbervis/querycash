@@ -55,6 +55,7 @@ PERMISSION_FILES = [
 
 FUNCTION_FILES = [
     PROJECT_ROOT / "sql" / "functions" / "record_sale.sql",
+    PROJECT_ROOT / "sql" / "functions" / "create_purchase_order.sql",
 ]
 
 load_dotenv()
