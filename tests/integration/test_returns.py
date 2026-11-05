@@ -1,0 +1,145 @@
+"""Integration tests for customer return simulation."""
+
+import random
+
+from synthetic_database.simulation.returns import (
+    simulate_returns_day,
+)
+
+
+class AlwaysReturnRandom(random.Random):
+    """Random generator that always selects a sale for return."""
+
+    def random(self):
+        return 0.0
+
+
+def test_simulate_returns_day_creates_returns(
+    db_connection,
+):
+    rng = AlwaysReturnRandom(42)
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(sale_datetime)::date
+            FROM sales;
+            """
+        )
+
+        latest_sale_date = cursor.fetchone()[0]
+
+    assert latest_sale_date is not None
+
+    return_date = latest_sale_date
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM returns;
+            """
+        )
+
+        returns_before = cursor.fetchone()[0]
+
+    return_count = simulate_returns_day(
+        db_connection,
+        return_date,
+        rng,
+    )
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM returns;
+            """
+        )
+
+        returns_after = cursor.fetchone()[0]
+
+    assert return_count > 0
+    assert returns_after == returns_before + return_count
+
+
+def test_simulate_returns_day_creates_valid_return_items(
+    db_connection,
+):
+    rng = AlwaysReturnRandom(42)
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(sale_datetime)::date
+            FROM sales;
+            """
+        )
+
+        return_date = cursor.fetchone()[0]
+
+    return_count = simulate_returns_day(
+        db_connection,
+        return_date,
+        rng,
+    )
+
+    assert return_count > 0
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM return_items AS ri
+            JOIN sale_items AS si
+                ON si.sale_id = ri.sale_id
+                AND si.line_number = ri.sale_line_number
+            WHERE ri.quantity > si.quantity;
+            """
+        )
+
+        invalid_items = cursor.fetchone()[0]
+
+    assert invalid_items == 0
+
+
+def test_simulate_returns_day_uses_supervisor_approval(
+    db_connection,
+):
+    rng = AlwaysReturnRandom(42)
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(sale_datetime)::date
+            FROM sales;
+            """
+        )
+
+        return_date = cursor.fetchone()[0]
+
+    return_count = simulate_returns_day(
+        db_connection,
+        return_date,
+        rng,
+    )
+
+    assert return_count > 0
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM returns AS r
+            JOIN employees AS e
+                ON e.employee_id =
+                    r.approved_by_employee_id
+            JOIN employee_roles AS er
+                ON er.role_id = e.role_id
+            WHERE er.role_name <> 'Supervisor';
+            """
+        )
+
+        invalid_approvals = cursor.fetchone()[0]
+
+    assert invalid_approvals == 0
