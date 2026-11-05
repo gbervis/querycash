@@ -29,13 +29,48 @@ def find_reorder_requirements(
     """
     Find inventory items requiring replenishment.
 
-    Stock already included in open purchase orders is considered when
+    Outstanding quantities from open purchase orders are considered when
     determining whether additional inventory needs to be ordered.
     """
 
     with conn.cursor() as cursor:
         cursor.execute(
             """
+            WITH received_quantities AS (
+                SELECT
+                    purchase_order_id,
+                    purchase_order_line_number,
+                    SUM(quantity) AS quantity_received
+                FROM goods_receipt_items
+                GROUP BY
+                    purchase_order_id,
+                    purchase_order_line_number
+            ),
+            outstanding_orders AS (
+                SELECT
+                    po.store_id,
+                    poi.product_id,
+                    SUM(
+                        poi.quantity
+                        - COALESCE(
+                            rq.quantity_received,
+                            0
+                        )
+                    ) AS stock_on_order
+                FROM purchase_orders AS po
+                JOIN purchase_order_items AS poi
+                    ON poi.purchase_order_id =
+                       po.purchase_order_id
+                LEFT JOIN received_quantities AS rq
+                    ON rq.purchase_order_id =
+                       poi.purchase_order_id
+                    AND rq.purchase_order_line_number =
+                        poi.line_number
+                WHERE po.status = 'OPEN'
+                GROUP BY
+                    po.store_id,
+                    poi.product_id
+            )
             SELECT
                 i.store_id,
                 i.product_id,
@@ -43,7 +78,7 @@ def find_reorder_requirements(
                 i.reorder_level,
                 ps.supplier_id,
                 COALESCE(
-                    SUM(poi.quantity),
+                    oo.stock_on_order,
                     0
                 ) AS stock_on_order
             FROM inventory AS i
@@ -55,13 +90,9 @@ def find_reorder_requirements(
                 ON ps.product_id = i.product_id
             JOIN suppliers AS sup
                 ON sup.supplier_id = ps.supplier_id
-            LEFT JOIN purchase_orders AS po
-                ON po.store_id = i.store_id
-                AND po.supplier_id = ps.supplier_id
-                AND po.status = 'OPEN'
-            LEFT JOIN purchase_order_items AS poi
-                ON poi.purchase_order_id = po.purchase_order_id
-                AND poi.product_id = i.product_id
+            LEFT JOIN outstanding_orders AS oo
+                ON oo.store_id = i.store_id
+                AND oo.product_id = i.product_id
             WHERE i.reorder_level > 0
               AND s.is_active = true
               AND p.is_active = true
@@ -71,16 +102,13 @@ def find_reorder_requirements(
                   ps.valid_to IS NULL
                   OR ps.valid_to > %s
               )
-            GROUP BY
-                i.store_id,
-                i.product_id,
-                i.stock_on_hand,
-                i.reorder_level,
-                ps.supplier_id
-            HAVING
-                i.stock_on_hand
-                + COALESCE(SUM(poi.quantity), 0)
-                <= i.reorder_level
+              AND (
+                  i.stock_on_hand
+                  + COALESCE(
+                      oo.stock_on_order,
+                      0
+                  )
+              ) <= i.reorder_level
             ORDER BY
                 i.store_id,
                 ps.supplier_id,
@@ -124,7 +152,6 @@ def find_reorder_requirements(
         )
 
     return requirements
-
 
 def group_reorder_requirements(
     requirements: list[dict],

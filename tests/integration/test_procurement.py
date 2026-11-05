@@ -9,7 +9,8 @@ test to preserve the initialized simulation state.
 """
 
 import random
-from datetime import date
+from datetime import date, datetime, timedelta
+from psycopg.types.json import Jsonb
 
 from synthetic_database.simulation.procurement import (
     TARGET_STOCK_MULTIPLIER,
@@ -356,6 +357,106 @@ def test_existing_open_order_prevents_duplicate_reorder(
     )
 
     assert first_order_ids
+
+    requirements = find_reorder_requirements(
+        db_connection,
+        TEST_ORDER_DATE,
+    )
+
+    matching_requirement = next(
+        (
+            requirement
+            for requirement in requirements
+            if requirement["store_id"] == store_id
+            and requirement["product_id"] == product_id
+        ),
+        None,
+    )
+
+    assert matching_requirement is None
+
+def test_partial_receipt_reduces_stock_on_order(
+    db_connection,
+):
+    (
+        store_id,
+        product_id,
+        reorder_level,
+        supplier_id,
+    ) = get_reorder_candidate(db_connection)
+
+    stock_on_hand = reorder_level - 1
+
+    order_quantity = int(
+        reorder_level * 5 - stock_on_hand
+    )
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE inventory
+            SET stock_on_hand = %s
+            WHERE store_id = %s
+              AND product_id = %s;
+            """,
+            (
+                stock_on_hand,
+                store_id,
+                product_id,
+            ),
+        )
+
+        cursor.execute(
+            """
+            SELECT create_purchase_order(
+                %s,
+                %s,
+                %s,
+                %s,
+                %s
+            );
+            """,
+            (
+                supplier_id,
+                store_id,
+                TEST_ORDER_DATE,
+                TEST_ORDER_DATE + timedelta(days=3),
+                Jsonb(
+                    [
+                        {
+                            "product_id": product_id,
+                            "quantity": order_quantity,
+                        }
+                    ]
+                ),
+            ),
+        )
+
+        purchase_order_id = cursor.fetchone()[0]
+
+        cursor.execute(
+            """
+            SELECT receive_goods(
+                %s,
+                %s,
+                %s
+            );
+            """,
+            (
+                purchase_order_id,
+                datetime(2021, 1, 6, 10, 0),
+                Jsonb(
+                    [
+                        {
+                            "line_number": 1,
+                            "quantity": 10,
+                        }
+                    ]
+                ),
+            ),
+        )
+
+        cursor.fetchone()
 
     requirements = find_reorder_requirements(
         db_connection,
