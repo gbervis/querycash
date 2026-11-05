@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
@@ -35,12 +35,16 @@ def load_simulation_config(
     # If it is None, setted to 5 years ago
     if start_datetime is None:
         current_year = datetime.now().year
+        start_year = current_year - 5
     
         start_datetime = datetime(
-            year=current_year - 5,
+            year=start_year,
             month=1,
-            day=3,
+            day=1,
         )
+    
+        while start_datetime.weekday() != 0:
+            start_datetime += timedelta(days=1)
 
     if isinstance(start_datetime, str):
         start_datetime = datetime.fromisoformat(start_datetime)
