@@ -49,11 +49,22 @@ DAILY_SALES_BY_FORMAT = {
     "Large Supermarket": 300,
 }
 
+WEEKDAY_SALES_MULTIPLIERS = {
+    0: 0.90,  # Monday
+    1: 0.85,  # Tuesday
+    2: 0.90,  # Wednesday
+    3: 1.00,  # Thursday
+    4: 1.15,  # Friday
+    5: 1.30,  # Saturday
+}
+
 SCALE_MULTIPLIERS = {
     "small": 0.1,
     "medium": 1.0,
     "large": 5.0,
 }
+
+SALES_STD_RATIO = 0.15
 
 WEEKDAY_HOUR_WEIGHTS = {
     8: 1,
@@ -304,11 +315,26 @@ def simulate_sales_day(
     total_sales = 0
 
     for store_id, store_format in stores:
-        base_sales = DAILY_SALES_BY_FORMAT[store_format]
-
+        weekday_multiplier = WEEKDAY_SALES_MULTIPLIERS[
+            simulation_date.weekday()
+        ]
+        
+        mean_sales = (
+            DAILY_SALES_BY_FORMAT[store_format]
+            * SCALE_MULTIPLIERS[scale]
+            * weekday_multiplier
+        )
+        
+        std_sales = mean_sales * SALES_STD_RATIO
+        
         number_of_sales = max(
             1,
-            round(base_sales * SCALE_MULTIPLIERS[scale]),
+            round(
+                rng.gauss(
+                    mean_sales,
+                    std_sales,
+                )
+            ),
         )
 
         opening_time = simulation_date.replace(
