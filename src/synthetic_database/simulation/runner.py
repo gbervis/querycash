@@ -29,6 +29,10 @@ from synthetic_database.simulation.sales import (
     simulate_sales_day,
 )
 
+from synthetic_database.simulation.returns import (
+    simulate_returns_day,
+)
+
 
 SUNDAY = 6
 
@@ -39,20 +43,12 @@ def simulate_day(
     scale: str,
     rng: random.Random,
 ) -> dict:
-    """
-    Simulate one business day.
-
-    Operational sequence:
-    1. Receive due purchase orders.
-    2. Simulate sales.
-    3. Evaluate inventory and create replenishment orders.
-    """
-
     if simulation_date.weekday() == SUNDAY:
         return {
             "date": simulation_date,
             "goods_receipts": 0,
             "sales": 0,
+            "returns": 0,
             "purchase_orders": 0,
         }
 
@@ -73,6 +69,12 @@ def simulate_day(
         scale,
     )
 
+    returns_count = simulate_returns_day(
+        conn,
+        simulation_date,
+        rng,
+    )
+
     purchase_order_ids = create_purchase_orders(
         conn,
         simulation_date,
@@ -83,6 +85,7 @@ def simulate_day(
         "date": simulation_date,
         "goods_receipts": len(goods_receipt_ids),
         "sales": sales_count,
+        "returns": returns_count,
         "purchase_orders": len(purchase_order_ids),
     }
 

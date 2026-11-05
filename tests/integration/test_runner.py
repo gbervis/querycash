@@ -19,11 +19,12 @@ def test_simulate_day_runs_business_activity(
         db_connection,
         TEST_DATE,
         scale="small",
-        rng=__import__("random").Random(42),
+        rng=random.Random(42),
     )
 
     assert result["date"] == TEST_DATE
     assert result["sales"] > 0
+    assert result["returns"] >= 0
     assert result["purchase_orders"] >= 0
     assert result["goods_receipts"] >= 0
 
@@ -44,6 +45,7 @@ def test_simulate_day_skips_sunday(
         "date": sunday,
         "goods_receipts": 0,
         "sales": 0,
+        "returns": 0,
         "purchase_orders": 0,
     }
 
@@ -69,6 +71,7 @@ def test_simulate_date_range_includes_all_dates(
     sunday_result = results[-1]
 
     assert sunday_result["sales"] == 0
+    assert sunday_result["returns"] == 0
     assert sunday_result["goods_receipts"] == 0
     assert sunday_result["purchase_orders"] == 0
 

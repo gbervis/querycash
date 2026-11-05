@@ -67,6 +67,11 @@ def main() -> None:
         for result in results
     )
 
+    total_returns = sum(
+        result["returns"]
+        for result in results
+    )
+    
     print()
     print("Simulation completed successfully.")
     print(f"Days simulated: {len(results)}")
@@ -77,6 +82,7 @@ def main() -> None:
     print(
         f"Goods receipts: {total_goods_receipts}"
     )
+    print(f"Returns: {total_returns}")
 
 
 if __name__ == "__main__":
