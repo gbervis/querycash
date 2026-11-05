@@ -1,0 +1,83 @@
+"""Run the synthetic business simulation."""
+
+from synthetic_database.db import get_connection
+from synthetic_database.simulation.runner import (
+    simulate_date_range,
+)
+from synthetic_database.simulation_config import (
+    load_simulation_config,
+)
+
+
+DATABASE_USER = "business_app"
+
+
+def main() -> None:
+    """Run the configured synthetic business simulation."""
+
+    config = load_simulation_config()
+
+    if config.end_datetime is None:
+        raise ValueError(
+            "end_datetime must be configured before running "
+            "the business simulation"
+        )
+
+    start_date = config.start_datetime.date()
+    end_date = config.end_datetime.date()
+
+    print(
+        f"Running simulation from {start_date} "
+        f"to {end_date} "
+        f"(scale={config.scale}, seed={config.random_seed})"
+    )
+
+    conn = get_connection(DATABASE_USER)
+
+    try:
+        results = simulate_date_range(
+            conn=conn,
+            start_date=start_date,
+            end_date=end_date,
+            scale=config.scale,
+            random_seed=config.random_seed,
+        )
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+    total_sales = sum(
+        result["sales"]
+        for result in results
+    )
+
+    total_purchase_orders = sum(
+        result["purchase_orders"]
+        for result in results
+    )
+
+    total_goods_receipts = sum(
+        result["goods_receipts"]
+        for result in results
+    )
+
+    print()
+    print("Simulation completed successfully.")
+    print(f"Days simulated: {len(results)}")
+    print(f"Sales: {total_sales}")
+    print(
+        f"Purchase orders: {total_purchase_orders}"
+    )
+    print(
+        f"Goods receipts: {total_goods_receipts}"
+    )
+
+
+if __name__ == "__main__":
+    main()
