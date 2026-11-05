@@ -1,0 +1,97 @@
+"""Integration tests for synthetic business simulation orchestration."""
+
+from datetime import date
+import random
+
+from synthetic_database.simulation.runner import (
+    simulate_date_range,
+    simulate_day,
+)
+
+
+TEST_DATE = date(2021, 1, 4)
+
+
+def test_simulate_day_runs_business_activity(
+    db_connection,
+):
+    result = simulate_day(
+        db_connection,
+        TEST_DATE,
+        scale="small",
+        rng=__import__("random").Random(42),
+    )
+
+    assert result["date"] == TEST_DATE
+    assert result["sales"] > 0
+    assert result["purchase_orders"] >= 0
+    assert result["goods_receipts"] >= 0
+
+
+def test_simulate_day_skips_sunday(
+    db_connection,
+):
+    sunday = date(2021, 1, 10)
+
+    result = simulate_day(
+        db_connection,
+        sunday,
+        scale="small",
+        rng=random.Random(42),
+    )
+
+    assert result == {
+        "date": sunday,
+        "goods_receipts": 0,
+        "sales": 0,
+        "purchase_orders": 0,
+    }
+
+
+def test_simulate_date_range_includes_all_dates(
+    db_connection,
+):
+    start_date = date(2021, 1, 4)
+    end_date = date(2021, 1, 10)
+
+    results = simulate_date_range(
+        db_connection,
+        start_date,
+        end_date,
+        scale="small",
+        random_seed=42,
+    )
+
+    assert len(results) == 7
+    assert results[0]["date"] == start_date
+    assert results[-1]["date"] == end_date
+
+    sunday_result = results[-1]
+
+    assert sunday_result["sales"] == 0
+    assert sunday_result["goods_receipts"] == 0
+    assert sunday_result["purchase_orders"] == 0
+
+
+def test_simulate_date_range_rejects_invalid_range(
+    db_connection,
+):
+    start_date = date(2021, 1, 10)
+    end_date = date(2021, 1, 4)
+
+    try:
+        simulate_date_range(
+            db_connection,
+            start_date,
+            end_date,
+            scale="small",
+            random_seed=42,
+        )
+    except ValueError as exc:
+        assert str(exc) == (
+            "end_date must be greater than or equal to start_date"
+        )
+    else:
+        raise AssertionError(
+            "Expected ValueError was not raised"
+        )
