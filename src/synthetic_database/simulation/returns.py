@@ -1,6 +1,6 @@
 """Synthetic customer return simulation."""
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 import random
 
 import psycopg
@@ -25,6 +25,9 @@ def find_return_candidates(
 ) -> list[tuple]:
     """Find sales eligible for a customer return."""
 
+    days_back = 2 if return_date.weekday() == 0 else 1
+    sale_date = return_date - timedelta(days=days_back)
+
     with conn.cursor() as cursor:
         cursor.execute(
             """
@@ -33,7 +36,8 @@ def find_return_candidates(
                 s.store_id,
                 s.sale_datetime
             FROM sales AS s
-            WHERE s.sale_datetime < %s
+            WHERE s.sale_datetime >= %s
+              AND s.sale_datetime < %s
               AND EXISTS (
                   SELECT 1
                   FROM sale_items AS si
@@ -50,11 +54,16 @@ def find_return_candidates(
               )
             ORDER BY s.sale_id;
             """,
-            (datetime.combine(return_date, time.min),),
+            (
+                datetime.combine(sale_date, time.min),
+                datetime.combine(
+                    sale_date + timedelta(days=1),
+                    time.min,
+                ),
+            ),
         )
 
         return cursor.fetchall()
-
 
 def simulate_returns_day(
     conn: psycopg.Connection,
