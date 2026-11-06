@@ -43,6 +43,9 @@ MAX_ITEM_QUANTITY = 4
 STORE_OPEN_HOUR = 8
 STORE_CLOSE_HOUR = 22
 
+PAYDAY_MULTIPLIER = 1.15
+PAYDAYS = {15, 30}
+
 DAILY_SALES_BY_FORMAT = {
     "Convenience": 50,
     "Medium Supermarket": 150,
@@ -56,6 +59,21 @@ WEEKDAY_SALES_MULTIPLIERS = {
     3: 1.00,  # Thursday
     4: 1.15,  # Friday
     5: 1.30,  # Saturday
+}
+
+MONTHLY_SALES_MULTIPLIERS = {
+    1: 0.90,
+    2: 0.90,
+    3: 0.95,
+    4: 1.00,
+    5: 1.00,
+    6: 1.05,
+    7: 1.05,
+    8: 1.00,
+    9: 1.00,
+    10: 1.05,
+    11: 1.10,
+    12: 1.25,
 }
 
 SCALE_MULTIPLIERS = {
@@ -100,6 +118,7 @@ SATURDAY_HOUR_WEIGHTS = {
     21: 1,
 }
 
+
 def generate_sale_time(
     simulation_date: datetime,
     rng: random.Random,
@@ -113,6 +132,7 @@ def generate_sale_time(
     )
 
     hours = list(weights)
+
     hour = rng.choices(
         hours,
         weights=[weights[h] for h in hours],
@@ -125,6 +145,7 @@ def generate_sale_time(
         second=rng.randrange(60),
         microsecond=0,
     )
+
 
 def simulate_sale(
     conn: psycopg.Connection,
@@ -150,25 +171,11 @@ def simulate_sale(
         store_ids = [row[0] for row in cursor.fetchall()]
 
         if not store_ids:
-            raise RuntimeError("No active stores available for sales")
+            raise RuntimeError(
+                "No active stores available for sales"
+            )
 
         if store_id is None:
-            cursor.execute(
-                """
-                SELECT DISTINCT s.store_id
-                FROM stores AS s
-                JOIN employees AS e
-                    ON e.store_id = s.store_id
-                WHERE s.is_active = true
-                  AND e.is_active = true;
-                """
-            )
-        
-            store_ids = [row[0] for row in cursor.fetchall()]
-        
-            if not store_ids:
-                raise RuntimeError("No active stores available for sales")
-        
             store_id = rng.choice(store_ids)
 
         # Select an active employee from the chosen store.
@@ -182,7 +189,11 @@ def simulate_sale(
             (store_id,),
         )
 
-        employee_ids = [row[0] for row in cursor.fetchall()]
+        employee_ids = [
+            row[0]
+            for row in cursor.fetchall()
+        ]
+
         employee_id = rng.choice(employee_ids)
 
         # Select products currently stocked by the store.
@@ -212,7 +223,10 @@ def simulate_sale(
             ),
         )
 
-        product_ids = [row[0] for row in cursor.fetchall()]
+        product_ids = [
+            row[0]
+            for row in cursor.fetchall()
+        ]
 
         if not product_ids:
             raise RuntimeError(
@@ -221,7 +235,10 @@ def simulate_sale(
 
         basket_size = rng.randint(
             MIN_BASKET_SIZE,
-            min(MAX_BASKET_SIZE, len(product_ids)),
+            min(
+                MAX_BASKET_SIZE,
+                len(product_ids),
+            ),
         )
 
         selected_products = rng.sample(
@@ -252,12 +269,19 @@ def simulate_sale(
                 """
             )
 
-            loyalty_cards = [row[0] for row in cursor.fetchall()]
+            loyalty_cards = [
+                row[0]
+                for row in cursor.fetchall()
+            ]
 
             if loyalty_cards:
-                loyalty_card_id = rng.choice(loyalty_cards)
+                loyalty_card_id = rng.choice(
+                    loyalty_cards
+                )
 
-        payment_method = rng.choice(PAYMENT_METHODS)
+        payment_method = rng.choice(
+            PAYMENT_METHODS
+        )
 
         cursor.execute(
             """
@@ -282,6 +306,31 @@ def simulate_sale(
 
         return cursor.fetchone()[0]
 
+def get_sales_demand_multiplier(
+    simulation_date: datetime,
+) -> float:
+    """Return the demand multiplier for a simulated date."""
+
+    weekday_multiplier = WEEKDAY_SALES_MULTIPLIERS[
+        simulation_date.weekday()
+    ]
+
+    monthly_multiplier = MONTHLY_SALES_MULTIPLIERS[
+        simulation_date.month
+    ]
+
+    payday_multiplier = (
+        PAYDAY_MULTIPLIER
+        if simulation_date.day in PAYDAYS
+        else 1.0
+    )
+
+    return (
+        weekday_multiplier
+        * monthly_multiplier
+        * payday_multiplier
+    )
+
 def simulate_sales_day(
     conn: psycopg.Connection,
     simulation_date: datetime,
@@ -291,8 +340,11 @@ def simulate_sales_day(
     """Generate synthetic sales activity for one simulated day."""
 
     if scale not in SCALE_MULTIPLIERS:
-        raise ValueError(f"Unsupported simulation scale: {scale}")
+        raise ValueError(
+            f"Unsupported simulation scale: {scale}"
+        )
 
+    # Stores are closed on Sundays.
     if simulation_date.weekday() == 6:
         return 0
 
@@ -312,21 +364,24 @@ def simulate_sales_day(
 
         stores = cursor.fetchall()
 
+    demand_multiplier = get_sales_demand_multiplier(
+        simulation_date
+    )
+
     total_sales = 0
 
     for store_id, store_format in stores:
-        weekday_multiplier = WEEKDAY_SALES_MULTIPLIERS[
-            simulation_date.weekday()
-        ]
-        
         mean_sales = (
             DAILY_SALES_BY_FORMAT[store_format]
             * SCALE_MULTIPLIERS[scale]
-            * weekday_multiplier
+            * demand_multiplier
         )
-        
-        std_sales = mean_sales * SALES_STD_RATIO
-        
+
+        std_sales = (
+            mean_sales
+            * SALES_STD_RATIO
+        )
+
         number_of_sales = max(
             1,
             round(
@@ -337,19 +392,11 @@ def simulate_sales_day(
             ),
         )
 
-        opening_time = simulation_date.replace(
-            hour=STORE_OPEN_HOUR,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
-
-        business_seconds = (
-            STORE_CLOSE_HOUR - STORE_OPEN_HOUR
-        ) * 60 * 60
-
         sale_times = sorted(
-            generate_sale_time(simulation_date, rng)
+            generate_sale_time(
+                simulation_date,
+                rng,
+            )
             for _ in range(number_of_sales)
         )
 
@@ -365,6 +412,7 @@ def simulate_sales_day(
 
     return total_sales
 
+
 def simulate_sales(
     conn: psycopg.Connection,
     start_datetime: datetime,
@@ -376,7 +424,8 @@ def simulate_sales(
 
     if end_datetime < start_datetime:
         raise ValueError(
-            "end_datetime must be greater than or equal to start_datetime"
+            "end_datetime must be greater than or equal to "
+            "start_datetime"
         )
 
     current_date = start_datetime
