@@ -51,3 +51,45 @@ Applications must not independently generate arbitrary inventory movements.
 
 The current inventory represents the present state, while inventory movements
 represent the historical ledger from which that state can be reconciled.
+
+## Supplier Cost and Retail Pricing
+
+### Supplier cost evolution
+
+Supplier costs evolve over time and are stored as historical
+versions in `product_suppliers`.
+
+- Supplier costs are reviewed monthly.
+- Approximately 5% of active product-supplier relationships are
+  selected for review each month.
+- Annual inflation is simulated between 2.5% and 3.5%.
+- The annual inflation rate is converted to an equivalent monthly
+  compounded rate.
+- Supplier costs may also experience product-specific positive or
+  negative adjustments.
+- Small adjustments should be more common than large adjustments.
+- A cost change closes the current `product_suppliers` record by
+  setting `valid_to` and creates a new active version.
+- Existing purchase orders retain their historical unit cost.
+- New purchase orders use the supplier cost valid on the order date.
+
+### Retail price evolution
+
+Retail prices are reviewed independently from supplier cost changes.
+
+- Approximately 5% of products are selected for price review each month.
+- Retail price decisions consider the current supplier cost, margin,
+  and recent product demand.
+- Supplier cost increases do not have to be passed immediately or
+  completely to the customer.
+- Supplier cost decreases do not necessarily result in an equivalent
+  retail price decrease.
+- Strong demand biases price adjustments upward.
+- Weak demand biases price adjustments downward.
+- Commercial price adjustments are limited to approximately ±10%.
+- Small price adjustments should be more common than large ones.
+- Retail prices must preserve a minimum margin over supplier cost.
+- Prices are rounded to two decimal places.
+- Price changes create historical versions in `product_prices`.
+- Historical sale items retain the price actually charged at the
+  time of sale.
