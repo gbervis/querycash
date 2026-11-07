@@ -33,24 +33,59 @@ from synthetic_database.simulation.returns import (
     simulate_returns_day,
 )
 
+from synthetic_database.simulation.supplier_costs import (
+    get_annual_inflation,
+    simulate_supplier_cost_changes,
+)
+
 
 SUNDAY = 6
 
+def is_first_business_day_of_month(
+    simulation_date: date,
+) -> bool:
+    """Return whether the date is the first business day of the month."""
+
+    first_day = simulation_date.replace(day=1)
+
+    while first_day.weekday() == SUNDAY:
+        first_day += timedelta(days=1)
+
+    return simulation_date == first_day
 
 def simulate_day(
     conn: psycopg.Connection,
     simulation_date: date,
     scale: str,
     rng: random.Random,
+    annual_inflation: float,
 ) -> dict:
     if simulation_date.weekday() == SUNDAY:
         return {
             "date": simulation_date,
+            "supplier_cost_changes": 0,
             "goods_receipts": 0,
             "sales": 0,
             "returns": 0,
             "purchase_orders": 0,
         }
+
+    supplier_cost_changes = 0
+
+    if is_first_business_day_of_month(
+        simulation_date
+    ):
+        supplier_cost_changes = (
+            simulate_supplier_cost_changes(
+                conn=conn,
+                effective_datetime=datetime.combine(
+                    simulation_date,
+                    time.min,
+                ),
+                annual_inflation=annual_inflation,
+                rng=rng,
+            )
+        )
 
     goods_receipt_ids = receive_due_purchase_orders(
         conn,
@@ -83,6 +118,7 @@ def simulate_day(
 
     return {
         "date": simulation_date,
+        "supplier_cost_changes": supplier_cost_changes,
         "goods_receipts": len(goods_receipt_ids),
         "sales": sales_count,
         "returns": returns_count,
@@ -108,15 +144,23 @@ def simulate_date_range(
 
     rng = random.Random(random_seed)
 
+    annual_inflation_by_year = {}
+
     results = []
     current_date = start_date
 
     while current_date <= end_date:
+        if current_date.year not in annual_inflation_by_year:
+            annual_inflation_by_year[current_date.year] = (
+                get_annual_inflation(rng)
+            )
+
         result = simulate_day(
             conn,
             current_date,
             scale,
             rng,
+            annual_inflation_by_year[current_date.year],
         )
 
         results.append(result)

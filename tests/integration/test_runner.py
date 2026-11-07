@@ -20,6 +20,7 @@ def test_simulate_day_runs_business_activity(
         TEST_DATE,
         scale="small",
         rng=random.Random(42),
+        annual_inflation=0.03,
     )
 
     assert result["date"] == TEST_DATE
@@ -39,10 +40,12 @@ def test_simulate_day_skips_sunday(
         sunday,
         scale="small",
         rng=random.Random(42),
+        annual_inflation=0.03,
     )
 
     assert result == {
         "date": sunday,
+        "supplier_cost_changes": 0,
         "goods_receipts": 0,
         "sales": 0,
         "returns": 0,
@@ -98,3 +101,30 @@ def test_simulate_date_range_rejects_invalid_range(
         raise AssertionError(
             "Expected ValueError was not raised"
         )
+
+def test_supplier_costs_are_not_reviewed_on_regular_day(
+    db_connection,
+):
+    result = simulate_day(
+        conn=db_connection,
+        simulation_date=date(2021, 1, 12),
+        scale="small",
+        rng=random.Random(42),
+        annual_inflation=0.03,
+    )
+
+    assert result["supplier_cost_changes"] == 0
+
+
+def test_supplier_costs_are_reviewed_on_first_business_day(
+    db_connection,
+):
+    result = simulate_day(
+        conn=db_connection,
+        simulation_date=date(2021, 2, 1),
+        scale="small",
+        rng=random.Random(42),
+        annual_inflation=0.03,
+    )
+
+    assert result["supplier_cost_changes"] > 0
