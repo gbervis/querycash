@@ -59,6 +59,7 @@ FUNCTION_FILES = [
     PROJECT_ROOT / "sql" / "functions" / "receive_goods.sql",
     PROJECT_ROOT / "sql" / "functions" / "record_return.sql",
     PROJECT_ROOT / "sql" / "functions" / "change_supplier_cost.sql",
+    PROJECT_ROOT / "sql" / "functions" / "change_product_price.sql",
 ]
 
 load_dotenv()
