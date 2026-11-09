@@ -47,6 +47,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_FILES = [
     PROJECT_ROOT / "sql" / "schema" / "01_tables.sql",
     PROJECT_ROOT / "sql" / "schema" / "02_constraints.sql",
+    PROJECT_ROOT / "sql" / "schema" / "03_indexes.sql",
 ]
 
 PERMISSION_FILES = [
@@ -60,6 +61,8 @@ FUNCTION_FILES = [
     PROJECT_ROOT / "sql" / "functions" / "record_return.sql",
     PROJECT_ROOT / "sql" / "functions" / "change_supplier_cost.sql",
     PROJECT_ROOT / "sql" / "functions" / "change_product_price.sql",
+    PROJECT_ROOT / "sql" / "functions" / "register_customer.sql",
+    PROJECT_ROOT / "sql" / "functions" / "deactivate_customer.sql",
 ]
 
 load_dotenv()

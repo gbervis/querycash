@@ -17,40 +17,38 @@ INITIAL_LOYALTY_TIER = "Bronze"
 
 
 def generate_birth_date(
-    context: InitializationContext,
-    simulation_start: datetime,
+    rng,
+    reference_datetime: datetime,
 ) -> date:
     """Generate a birth date for a customer aged 18 to 85."""
 
-    age = context.rng.randint(
+    age = rng.randint(
         MIN_CUSTOMER_AGE,
         MAX_CUSTOMER_AGE,
     )
-
-    birth_year = simulation_start.year - age
-
-    month = context.rng.randint(1, 12)
-    day = context.rng.randint(1, 28)
-
+    
+    birth_year = reference_datetime.year - age
+    
+    month = rng.randint(1, 12)
+    day = rng.randint(1, 28)
+    
     birth_date = date(
         birth_year,
         month,
         day,
     )
-
-    # Ensure the customer is at least the selected age
-    # at simulation start.
+    
     if (
         birth_date.month,
         birth_date.day,
     ) > (
-        simulation_start.month,
-        simulation_start.day,
+        reference_datetime.month,
+        reference_datetime.day,
     ):
         birth_date = birth_date.replace(
             year=birth_date.year - 1
         )
-
+    
     return birth_date
 
 
@@ -94,7 +92,7 @@ def load_initial_customers(
             last_name = fake.last_name()
 
             birth_date = generate_birth_date(
-                context,
+                context.rng,
                 simulation_start,
             )
 

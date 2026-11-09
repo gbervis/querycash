@@ -60,10 +60,19 @@ GRANT EXECUTE ON FUNCTIONS
 TO synthetic_test;
 
 -- ============================================================
--- Testing permissions
+--  Business application permissions
 -- ============================================================
 GRANT SELECT
 ON ALL TABLES IN SCHEMA public
+TO synthetic_business;
+
+GRANT EXECUTE
+ON ALL FUNCTIONS IN SCHEMA public
+TO synthetic_business;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE synthetic_owner
+IN SCHEMA public
+GRANT EXECUTE ON FUNCTIONS
 TO synthetic_business;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE synthetic_owner

@@ -1,6 +1,6 @@
 """Integration tests for synthetic business simulation orchestration."""
 
-from datetime import date
+from datetime import date, timedelta
 import random
 
 from synthetic_database.simulation.runner import (
@@ -53,6 +53,8 @@ def test_simulate_day_skips_sunday(
         "sales": 0,
         "returns": 0,
         "purchase_orders": 0,
+        "new_customers":0,
+        "inactive_customers":0,
     }
 
 
