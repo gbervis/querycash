@@ -118,13 +118,15 @@ def test_supplier_costs_are_not_reviewed_on_regular_day(
 
 def test_supplier_costs_are_reviewed_on_first_business_day(
     db_connection,
+    next_simulation_month,
 ):
     result = simulate_day(
         conn=db_connection,
-        simulation_date=date(2021, 2, 1),
+        simulation_date=next_simulation_month.date(),
         scale="small",
         rng=random.Random(42),
         annual_inflation=0.03,
     )
 
     assert result["supplier_cost_changes"] > 0
+

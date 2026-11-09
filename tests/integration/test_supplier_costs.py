@@ -70,6 +70,7 @@ def test_find_active_product_suppliers(
 
 def test_simulate_supplier_cost_changes(
     db_connection,
+    next_simulation_month,
 ):
     relationships_before = find_active_product_suppliers(
         db_connection
@@ -77,8 +78,8 @@ def test_simulate_supplier_cost_changes(
 
     active_count = len(relationships_before)
 
-    effective_datetime = datetime(
-        2021, 2, 1, 7, 0
+    effective_datetime = next_simulation_month.replace(
+        hour=7
     )
 
     rng = random.Random(42)
@@ -133,16 +134,19 @@ def test_simulate_supplier_cost_changes(
 
 def test_supplier_cost_simulation_preserves_active_relationship_count(
     db_connection,
+    next_simulation_month,
 ):
     active_before = len(
         find_active_product_suppliers(db_connection)
     )
 
+    effective_datetime = next_simulation_month.replace(
+        hour=7
+    )
+
     simulate_supplier_cost_changes(
         conn=db_connection,
-        effective_datetime=datetime(
-            2021, 2, 1, 7, 0
-        ),
+        effective_datetime=effective_datetime,
         annual_inflation=0.03,
         rng=random.Random(42),
     )
