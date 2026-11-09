@@ -28,6 +28,8 @@ def test_simulate_day_runs_business_activity(
     assert result["returns"] >= 0
     assert result["purchase_orders"] >= 0
     assert result["goods_receipts"] >= 0
+    assert result["supplier_cost_changes"] >= 0
+    assert result["product_price_changes"] >= 0
 
 
 def test_simulate_day_skips_sunday(
@@ -46,6 +48,7 @@ def test_simulate_day_skips_sunday(
     assert result == {
         "date": sunday,
         "supplier_cost_changes": 0,
+        "product_price_changes": 0,
         "goods_receipts": 0,
         "sales": 0,
         "returns": 0,
@@ -73,6 +76,8 @@ def test_simulate_date_range_includes_all_dates(
 
     sunday_result = results[-1]
 
+    assert sunday_result["supplier_cost_changes"] == 0
+    assert sunday_result["product_price_changes"] == 0
     assert sunday_result["sales"] == 0
     assert sunday_result["returns"] == 0
     assert sunday_result["goods_receipts"] == 0
@@ -102,6 +107,7 @@ def test_simulate_date_range_rejects_invalid_range(
             "Expected ValueError was not raised"
         )
 
+
 def test_supplier_costs_are_not_reviewed_on_regular_day(
     db_connection,
 ):
@@ -130,3 +136,31 @@ def test_supplier_costs_are_reviewed_on_first_business_day(
 
     assert result["supplier_cost_changes"] > 0
 
+
+def test_product_prices_are_not_reviewed_on_regular_day(
+    db_connection,
+):
+    result = simulate_day(
+        conn=db_connection,
+        simulation_date=date(2021, 1, 12),
+        scale="small",
+        rng=random.Random(42),
+        annual_inflation=0.03,
+    )
+
+    assert result["product_price_changes"] == 0
+
+
+def test_product_prices_are_reviewed_on_first_business_day(
+    db_connection,
+    next_simulation_month,
+):
+    result = simulate_day(
+        conn=db_connection,
+        simulation_date=next_simulation_month.date(),
+        scale="small",
+        rng=random.Random(42),
+        annual_inflation=0.03,
+    )
+
+    assert result["product_price_changes"] > 0

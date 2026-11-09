@@ -1,24 +1,11 @@
-"""Synthetic business simulation orchestration.
-
-runner.py
-    │
-    ├── receipts.py
-    │     └── determines which purchase orders are due for receipt
-    │
-    ├── sales.py
-    │     └── generates sales activity
-    │
-    └── procurement.py
-          ├── identifies replenishment requirements
-          ├── groups requirements
-          └── creates purchase orders
-"""
-
 from datetime import date, datetime, time, timedelta
 import random
 
 import psycopg
 
+from synthetic_database.simulation.prices import (
+    simulate_product_price_changes,
+)
 from synthetic_database.simulation.procurement import (
     create_purchase_orders,
 )
@@ -28,11 +15,9 @@ from synthetic_database.simulation.receipts import (
 from synthetic_database.simulation.sales import (
     simulate_sales_day,
 )
-
 from synthetic_database.simulation.returns import (
     simulate_returns_day,
 )
-
 from synthetic_database.simulation.supplier_costs import (
     get_annual_inflation,
     simulate_supplier_cost_changes,
@@ -40,6 +25,7 @@ from synthetic_database.simulation.supplier_costs import (
 
 
 SUNDAY = 6
+
 
 def is_first_business_day_of_month(
     simulation_date: date,
@@ -53,6 +39,7 @@ def is_first_business_day_of_month(
 
     return simulation_date == first_day
 
+
 def simulate_day(
     conn: psycopg.Connection,
     simulation_date: date,
@@ -64,6 +51,7 @@ def simulate_day(
         return {
             "date": simulation_date,
             "supplier_cost_changes": 0,
+            "product_price_changes": 0,
             "goods_receipts": 0,
             "sales": 0,
             "returns": 0,
@@ -71,6 +59,7 @@ def simulate_day(
         }
 
     supplier_cost_changes = 0
+    product_price_changes = 0
 
     if is_first_business_day_of_month(
         simulation_date
@@ -83,6 +72,17 @@ def simulate_day(
                     time.min,
                 ),
                 annual_inflation=annual_inflation,
+                rng=rng,
+            )
+        )
+
+        product_price_changes = (
+            simulate_product_price_changes(
+                conn=conn,
+                effective_datetime=datetime.combine(
+                    simulation_date,
+                    time(hour=7),
+                ),
                 rng=rng,
             )
         )
@@ -119,6 +119,7 @@ def simulate_day(
     return {
         "date": simulation_date,
         "supplier_cost_changes": supplier_cost_changes,
+        "product_price_changes": product_price_changes,
         "goods_receipts": len(goods_receipt_ids),
         "sales": sales_count,
         "returns": returns_count,
