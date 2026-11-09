@@ -16,6 +16,7 @@ dependencies = [
     "kagglehub>=1.0,<2",
     "PyYAML>=6.0,<7",
     "Faker>=37,<40",
+    "tqdm>=4.70,<5",
 ]
 
 [project.optional-dependencies]

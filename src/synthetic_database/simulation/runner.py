@@ -3,6 +3,8 @@ import random
 
 import psycopg
 
+from tqdm import tqdm
+
 from synthetic_database.simulation.prices import (
     simulate_product_price_changes,
 )
@@ -150,22 +152,34 @@ def simulate_date_range(
     results = []
     current_date = start_date
 
-    while current_date <= end_date:
-        if current_date.year not in annual_inflation_by_year:
-            annual_inflation_by_year[current_date.year] = (
-                get_annual_inflation(rng)
+    total_days = (end_date - start_date).days + 1
+
+    with tqdm(
+        total=total_days,
+        desc="Simulating business activity",
+        unit="day",
+    ) as progress:
+        while current_date <= end_date:
+            if current_date.year not in annual_inflation_by_year:
+                annual_inflation_by_year[current_date.year] = (
+                    get_annual_inflation(rng)
+                )
+
+            result = simulate_day(
+                conn,
+                current_date,
+                scale,
+                rng,
+                annual_inflation_by_year[current_date.year],
             )
 
-        result = simulate_day(
-            conn,
-            current_date,
-            scale,
-            rng,
-            annual_inflation_by_year[current_date.year],
-        )
+            results.append(result)
 
-        results.append(result)
+            progress.set_postfix(
+                date=current_date.isoformat()
+            )
+            progress.update(1)
 
-        current_date += timedelta(days=1)
+            current_date += timedelta(days=1)
 
     return results
