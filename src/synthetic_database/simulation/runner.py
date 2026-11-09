@@ -25,6 +25,12 @@ from synthetic_database.simulation.supplier_costs import (
     simulate_supplier_cost_changes,
 )
 
+from synthetic_database.simulation.customers import (
+    LOYALTY_REVIEW_MONTHS,
+    simulate_customer_changes,
+    simulate_loyalty_tier_review,
+)
+
 
 SUNDAY = 6
 
@@ -54,14 +60,22 @@ def simulate_day(
             "date": simulation_date,
             "supplier_cost_changes": 0,
             "product_price_changes": 0,
+            "new_customers": 0,
+            "inactive_customers": 0,
             "goods_receipts": 0,
             "sales": 0,
             "returns": 0,
             "purchase_orders": 0,
+            "silver_upgrades": 0,
+            "gold_upgrades": 0,
         }
 
     supplier_cost_changes = 0
     product_price_changes = 0
+    new_customers = 0
+    inactive_customers = 0
+    silver_upgrades = 0
+    gold_upgrades = 0
 
     if is_first_business_day_of_month(
         simulation_date
@@ -88,6 +102,31 @@ def simulate_day(
                 rng=rng,
             )
         )
+
+        customer_changes = simulate_customer_changes(
+            conn=conn,
+            effective_datetime=datetime.combine(
+                simulation_date,
+                time(hour=8),
+            ),
+            scale=scale,
+            rng=rng,
+        )
+    
+        new_customers = customer_changes["new_customers"]
+        inactive_customers = customer_changes["inactive_customers"]
+
+        if simulation_date.month in LOYALTY_REVIEW_MONTHS:
+            loyalty_changes = simulate_loyalty_tier_review(
+                conn=conn,
+                effective_datetime=datetime.combine(
+                    simulation_date,
+                    time(hour=9),
+                ),
+            )
+        
+            silver_upgrades = loyalty_changes["silver_upgrades"]
+            gold_upgrades = loyalty_changes["gold_upgrades"]
 
     goods_receipt_ids = receive_due_purchase_orders(
         conn,
@@ -122,10 +161,14 @@ def simulate_day(
         "date": simulation_date,
         "supplier_cost_changes": supplier_cost_changes,
         "product_price_changes": product_price_changes,
+        "new_customers": new_customers,
+        "inactive_customers": inactive_customers,
         "goods_receipts": len(goods_receipt_ids),
         "sales": sales_count,
         "returns": returns_count,
         "purchase_orders": len(purchase_order_ids),
+        "silver_upgrades": silver_upgrades,
+        "gold_upgrades": gold_upgrades,
     }
 
 

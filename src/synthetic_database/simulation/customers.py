@@ -284,13 +284,14 @@ def simulate_loyalty_tier_review(
                 cursor.execute(
                     """
                     SELECT change_loyalty_tier(
-                        %s,
-                        'Gold',
-                        %s
+                        %s::bigint,
+                        %s::varchar,
+                        %s::timestamp
                     )
                     """,
                     (
                         customer_id,
+                        "Gold",
                         effective_datetime,
                     ),
                 )
@@ -302,13 +303,14 @@ def simulate_loyalty_tier_review(
                 cursor.execute(
                     """
                     SELECT change_loyalty_tier(
-                        %s,
-                        'Silver',
-                        %s
+                        %s::bigint,
+                        %s::varchar,
+                        %s::timestamp
                     )
                     """,
                     (
                         customer_id,
+                        "Silver",
                         effective_datetime,
                     ),
                 )

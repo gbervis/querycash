@@ -9,6 +9,7 @@ from synthetic_database.simulation.customers import (
     simulate_customer_changes,
     simulate_customer_growth,
     simulate_customer_inactivation,
+    simulate_loyalty_tier_review,
 )
 
 def test_register_customer_creates_customer_and_loyalty_card(
@@ -300,3 +301,113 @@ def test_simulate_customer_changes_returns_monthly_results(
 
     assert result["new_customers"] > 0
     assert result["inactive_customers"] > 0
+
+def test_loyalty_tier_cannot_be_downgraded(
+    db_connection,
+):
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT customer_id
+            FROM loyalty_cards
+            WHERE is_active = true
+            LIMIT 1
+            """
+        )
+
+        customer_id = cursor.fetchone()[0]
+
+        cursor.execute(
+            """
+            SELECT change_loyalty_tier(
+                %s::bigint,
+                %s::varchar,
+                %s::timestamp
+            )
+            """,
+            (
+                customer_id,
+                "Gold",
+                datetime(2021, 4, 1, 9, 0),
+            ),
+        )
+
+        cursor.execute(
+            """
+            SELECT change_loyalty_tier(
+                %s::bigint,
+                %s::varchar,
+                %s::timestamp
+            )
+            """,
+            (
+                customer_id,
+                "Silver",
+                datetime(2021, 7, 1, 9, 0),
+            ),
+        )
+
+        cursor.execute(
+            """
+            SELECT loyalty_tier
+            FROM loyalty_cards
+            WHERE customer_id = %s
+              AND is_active = true
+            """,
+            (customer_id,),
+        )
+
+        tier = cursor.fetchone()[0]
+
+    assert tier == "Gold"
+
+def test_loyalty_tier_rejects_invalid_tier(
+    db_connection,
+):
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT customer_id
+            FROM loyalty_cards
+            WHERE is_active = true
+            LIMIT 1
+            """
+        )
+
+        customer_id = cursor.fetchone()[0]
+
+        with pytest.raises(
+            psycopg.errors.RaiseException
+        ):
+            cursor.execute(
+                """
+                SELECT change_loyalty_tier(
+                    %s::bigint,
+                    %s::varchar,
+                    %s::timestamp
+                )
+                """,
+                (
+                    customer_id,
+                    "Diamond",
+                    datetime(2021, 4, 1, 9, 0),
+                ),
+            )
+
+def test_loyalty_review_does_not_repeat_upgrades(
+    db_connection,
+):
+    effective_datetime = datetime(2021, 4, 1, 9, 0)
+
+    simulate_loyalty_tier_review(
+        conn=db_connection,
+        effective_datetime=effective_datetime,
+    )
+
+    second_result = simulate_loyalty_tier_review(
+        conn=db_connection,
+        effective_datetime=effective_datetime,
+    )
+
+    assert second_result["silver_upgrades"] == 0
+    assert second_result["gold_upgrades"] == 0

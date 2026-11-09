@@ -53,8 +53,10 @@ def test_simulate_day_skips_sunday(
         "sales": 0,
         "returns": 0,
         "purchase_orders": 0,
-        "new_customers":0,
-        "inactive_customers":0,
+        "new_customers": 0,
+        "inactive_customers": 0,
+        "silver_upgrades": 0,
+        "gold_upgrades": 0,
     }
 
 
@@ -166,3 +168,17 @@ def test_product_prices_are_reviewed_on_first_business_day(
     )
 
     assert result["product_price_changes"] > 0
+
+def test_loyalty_review_does_not_run_every_month(
+    db_connection,
+):
+    result = simulate_day(
+        db_connection,
+        date(2021, 5, 3),
+        scale="small",
+        rng=random.Random(42),
+        annual_inflation=0.03,
+    )
+
+    assert result["gold_upgrades"] == 0
+    assert result["silver_upgrades"] == 0
