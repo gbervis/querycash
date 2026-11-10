@@ -268,11 +268,12 @@ def load_initial_employees(
                     )
 
                     contract_created_at = context.advance()
-
+                    
                     cur.execute(
                         """
                         INSERT INTO employment_contracts (
                             employee_id,
+                            role_id,
                             contract_type,
                             annual_salary,
                             weekly_hours,
@@ -283,11 +284,12 @@ def load_initial_employees(
                         )
                         VALUES (
                             %s, %s, %s, %s,
-                            %s, %s, %s, %s
+                            %s, %s, %s, %s, %s
                         )
                         """,
                         (
                             employee_id,
+                            role_ids[role_name],
                             contract_type,
                             annual_salary,
                             weekly_hours,

@@ -102,6 +102,7 @@ CREATE TABLE employees (
 CREATE TABLE employment_contracts (
     contract_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     employee_id bigint NOT NULL,
+    role_id bigint NOT NULL,
     contract_type varchar(50) NOT NULL,
     annual_salary decimal(12,2) NOT NULL,
     weekly_hours decimal(5,2) NOT NULL,

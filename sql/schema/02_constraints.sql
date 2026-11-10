@@ -63,6 +63,11 @@ CHECK (
     OR end_date >= start_date
 );
 
+ALTER TABLE employment_contracts
+ADD CONSTRAINT fk_employment_contracts_role
+FOREIGN KEY (role_id)
+REFERENCES employee_roles(role_id);
+
 -- Product prices
 ALTER TABLE product_prices
 ADD CONSTRAINT fk_product_prices_product
