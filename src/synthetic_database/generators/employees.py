@@ -81,18 +81,16 @@ def random_date(
 
 
 def generate_birth_date(
-    context: InitializationContext,
+    rng,
     hire_date: date,
 ) -> date:
     """Generate a birth date for an employee aged 18 to 60 at hire."""
 
-    age = context.rng.randint(18, 60)
+    age = rng.randint(18, 60)
 
     year = hire_date.year - age
-    month = context.rng.randint(1, 12)
-
-    # Using 1-28 avoids invalid dates such as February 30.
-    day = context.rng.randint(1, 28)
+    month = rng.randint(1, 12)
+    day = rng.randint(1, 28)
 
     return date(
         year,
@@ -102,21 +100,20 @@ def generate_birth_date(
 
 
 def generate_contract(
-    context: InitializationContext,
+    rng,
     role_name: str,
 ) -> tuple[str, float, float]:
     """Generate contract type, annual salary and weekly hours."""
 
     full_time_probability = FULL_TIME_PROBABILITY[role_name]
 
-    if context.rng.random() < full_time_probability:
+    if rng.random() < full_time_probability:
         contract_type = "full-time"
         weekly_hours = 40.0
-
     else:
-        contract_type = "part_time"
+        contract_type = "part-time"
         weekly_hours = float(
-            context.rng.choice([20, 30])
+            rng.choice([20, 30])
         )
 
     mean_salary, variation = SALARY_CONFIG[role_name]
@@ -124,7 +121,7 @@ def generate_contract(
     minimum_salary = mean_salary * (1 - variation)
     maximum_salary = mean_salary * (1 + variation)
 
-    full_time_salary = context.rng.uniform(
+    full_time_salary = rng.uniform(
         minimum_salary,
         maximum_salary,
     )
@@ -203,7 +200,7 @@ def load_initial_employees(
                     )
 
                     birth_date = generate_birth_date(
-                        context,
+                        context.rng,
                         hire_date,
                     )
 
@@ -263,7 +260,7 @@ def load_initial_employees(
                         annual_salary,
                         weekly_hours,
                     ) = generate_contract(
-                        context,
+                        context.rng,
                         role_name,
                     )
 
