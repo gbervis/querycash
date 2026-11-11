@@ -57,6 +57,10 @@ def test_simulate_day_skips_sunday(
         "inactive_customers": 0,
         "silver_upgrades": 0,
         "gold_upgrades": 0,
+        "employee_departures": 0,
+        "employee_replacement_hires": 0,
+        "employee_promotions": 0,
+        "employee_growth_hires": 0,
     }
 
 

@@ -31,6 +31,9 @@ from synthetic_database.simulation.customers import (
     simulate_loyalty_tier_review,
 )
 
+from synthetic_database.simulation.employees import (
+    simulate_employee_changes,
+)
 
 SUNDAY = 6
 
@@ -68,6 +71,10 @@ def simulate_day(
             "purchase_orders": 0,
             "silver_upgrades": 0,
             "gold_upgrades": 0,
+            "employee_departures": 0,
+            "employee_replacement_hires": 0,
+            "employee_promotions": 0,
+            "employee_growth_hires": 0,
         }
 
     supplier_cost_changes = 0
@@ -76,6 +83,10 @@ def simulate_day(
     inactive_customers = 0
     silver_upgrades = 0
     gold_upgrades = 0
+    employee_departures = 0
+    employee_replacement_hires = 0
+    employee_promotions = 0
+    employee_growth_hires = 0
 
     if is_first_business_day_of_month(
         simulation_date
@@ -128,6 +139,29 @@ def simulate_day(
             silver_upgrades = loyalty_changes["silver_upgrades"]
             gold_upgrades = loyalty_changes["gold_upgrades"]
 
+        employee_changes = simulate_employee_changes(
+            conn=conn,
+            rng=rng,
+            scale=scale,
+            event_datetime=datetime.combine(
+                simulation_date,
+                time(hour=10),
+            ),
+        )
+
+        employee_departures = employee_changes[
+            "departures"
+        ]
+        employee_replacement_hires = employee_changes[
+            "replacement_hires"
+        ]
+        employee_promotions = employee_changes[
+            "internal_promotions"
+        ]
+        employee_growth_hires = employee_changes[
+            "growth_hires"
+        ]
+
     goods_receipt_ids = receive_due_purchase_orders(
         conn,
         simulation_date,
@@ -169,6 +203,10 @@ def simulate_day(
         "purchase_orders": len(purchase_order_ids),
         "silver_upgrades": silver_upgrades,
         "gold_upgrades": gold_upgrades,
+        "employee_departures": employee_departures,
+        "employee_replacement_hires": employee_replacement_hires,
+        "employee_promotions": employee_promotions,
+        "employee_growth_hires": employee_growth_hires,
     }
 
 
