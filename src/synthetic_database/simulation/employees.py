@@ -225,6 +225,23 @@ def simulate_employee_turnover(
         "internal_promotions": internal_promotions,
     }
 
+def stochastic_round(
+    value: float,
+    rng,
+) -> int:
+    """
+    Round a positive value probabilistically while preserving
+    its expected value over repeated simulations.
+    """
+
+    integer_part = int(value)
+    fractional_part = value - integer_part
+
+    if rng.random() < fractional_part:
+        return integer_part + 1
+
+    return integer_part
+
 def simulate_workforce_growth(
     conn: psycopg.Connection,
     rng,
@@ -300,8 +317,13 @@ def simulate_workforce_growth(
             maximum_rate,
         )
 
-        new_position_count = round(
+        expected_growth = (
             active_employee_count * growth_rate
+        )
+        
+        new_position_count = stochastic_round(
+            expected_growth,
+            rng,
         )
 
         if new_position_count == 0:

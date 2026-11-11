@@ -9,7 +9,28 @@ from faker import Faker
 from synthetic_database.simulation.employees import (
     simulate_employee_changes,
     simulate_employee_turnover,
+    stochastic_round,
 )
+
+def test_stochastic_round_can_round_fraction_up():
+    rng = random.Random(1)
+
+    result = stochastic_round(
+        0.5,
+        rng,
+    )
+
+    assert result == 1
+
+def test_stochastic_round_can_round_fraction_down():
+    rng = random.Random(2)
+
+    result = stochastic_round(
+        0.5,
+        rng,
+    )
+
+    assert result == 0
 
 def test_terminate_employee_closes_employee_and_contract(
     db_connection,
