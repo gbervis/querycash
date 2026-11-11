@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -206,15 +206,22 @@ def test_change_product_price_rejects_invalid_date(
 
 def test_sales_use_price_valid_at_sale_datetime(
     db_connection,
+    next_simulation_month,
 ):
-    old_sale_datetime = datetime(
-        2021, 1, 20, 12, 0
+    old_sale_datetime = (
+        next_simulation_month
+        - timedelta(days=1)
+        + timedelta(hours=12)
     )
-    effective_datetime = datetime(
-        2021, 2, 1, 7, 0
+    
+    effective_datetime = (
+        next_simulation_month
+        + timedelta(hours=7)
     )
-    new_sale_datetime = datetime(
-        2021, 2, 1, 12, 0
+    
+    new_sale_datetime = (
+        next_simulation_month
+        + timedelta(hours=12)
     )
 
     with db_connection.cursor() as cur:

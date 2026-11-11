@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import psycopg
@@ -34,12 +34,16 @@ def get_active_product_supplier(
 
 def test_change_supplier_cost_creates_new_version(
     db_connection,
+    next_simulation_month,
 ):
     product_id, supplier_id, old_cost, valid_from = (
         get_active_product_supplier(db_connection)
     )
 
-    effective_datetime = datetime(2021, 1, 10, 12, 0)
+    effective_datetime = (
+        next_simulation_month
+        + timedelta(hours=12)
+    )
     new_cost = old_cost + Decimal("1.00")
 
     with db_connection.cursor() as cur:
@@ -176,6 +180,7 @@ def test_change_supplier_cost_rejects_invalid_date(
 
 def test_purchase_orders_use_historical_supplier_cost(
     db_connection,
+    next_simulation_month,
 ):
     product_id, supplier_id, old_cost, _ = (
         get_active_product_supplier(db_connection)
@@ -183,9 +188,9 @@ def test_purchase_orders_use_historical_supplier_cost(
 
     new_cost = old_cost + Decimal("1.00")
 
-    first_order_date = datetime(2021, 1, 10)
-    cost_change_date = datetime(2021, 1, 11)
-    second_order_date = datetime(2021, 1, 12)
+    first_order_date = next_simulation_month
+    cost_change_date = next_simulation_month + timedelta(days=1)
+    second_order_date = next_simulation_month + timedelta(days=2)
 
     with db_connection.cursor() as cur:
         cur.execute(

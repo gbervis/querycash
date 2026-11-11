@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import psycopg
 import pytest
@@ -178,8 +178,12 @@ def test_deactivate_customer_rejects_nonexistent_customer(
 
 def test_simulate_customer_growth_creates_customers_and_cards(
     db_connection: psycopg.Connection,
+    next_simulation_month,
 ):
-    effective_datetime = datetime(2021, 8, 2, 8, 0)
+    effective_datetime = (
+        next_simulation_month
+        + timedelta(hours=8)
+    )
     rng = random.Random(42)
 
     with db_connection.cursor() as cur:
