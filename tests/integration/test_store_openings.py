@@ -4,7 +4,28 @@ import random
 import pytest
 import psycopg
 
+import synthetic_database.simulation.stores as stores_simulation
 from synthetic_database.simulation.stores import simulate_store_openings
+
+
+TEST_STORE = {
+    "store_name": "QueryCash Integration Test Store",
+    "address": "100 Test Street",
+    "city": "Test City",
+    "postal_code": "00000",
+    "store_format": "Medium Supermarket",
+    "opening_date": date(2021, 1, 25),
+}
+
+
+@pytest.fixture
+def test_store_schedule(monkeypatch):
+    monkeypatch.setattr(
+        stores_simulation,
+        "STORES",
+        [TEST_STORE],
+    )
+
 
 def test_create_store(db_connection):
     opening_datetime = datetime(2021, 1, 25, 0, 0)
@@ -23,12 +44,12 @@ def test_create_store(db_connection):
             )
             """,
             (
-                "QueryCash Dallas Downtown",
-                "1900 Main Street",
-                "Dallas",
-                "75201",
-                "Medium Supermarket",
-                date(2021, 1, 25),
+                TEST_STORE["store_name"],
+                TEST_STORE["address"],
+                TEST_STORE["city"],
+                TEST_STORE["postal_code"],
+                TEST_STORE["store_format"],
+                TEST_STORE["opening_date"],
                 opening_datetime,
             ),
         )
@@ -53,13 +74,14 @@ def test_create_store(db_connection):
         store = cur.fetchone()
 
     assert store == (
-        "QueryCash Dallas Downtown",
-        "Dallas",
-        "Medium Supermarket",
-        date(2021, 1, 25),
+        TEST_STORE["store_name"],
+        TEST_STORE["city"],
+        TEST_STORE["store_format"],
+        TEST_STORE["opening_date"],
         True,
         opening_datetime,
     )
+
 
 def test_create_store_rejects_wrong_opening_date(db_connection):
     with pytest.raises(
@@ -80,7 +102,7 @@ def test_create_store_rejects_wrong_opening_date(db_connection):
                 )
                 """,
                 (
-                    "QueryCash Test Store",
+                    "QueryCash Wrong Date Test Store",
                     "100 Test Street",
                     "Test City",
                     "00000",
@@ -90,9 +112,10 @@ def test_create_store_rejects_wrong_opening_date(db_connection):
                 ),
             )
 
+
 def test_create_store_rejects_duplicate_store_name(db_connection):
     params = (
-        "QueryCash Test Store",
+        "QueryCash Duplicate Test Store",
         "100 Test Street",
         "Test City",
         "00000",
@@ -134,8 +157,10 @@ def test_create_store_rejects_duplicate_store_name(db_connection):
                 params,
             )
 
+
 def test_simulate_store_openings_does_nothing_without_scheduled_opening(
     db_connection,
+    test_store_schedule,
 ):
     rng = random.Random(42)
 
@@ -150,13 +175,14 @@ def test_simulate_store_openings_does_nothing_without_scheduled_opening(
 
 def test_simulate_store_openings_creates_scheduled_store(
     db_connection,
+    test_store_schedule,
 ):
     rng = random.Random(42)
 
     opened = simulate_store_openings(
         conn=db_connection,
         rng=rng,
-        simulation_date=date(2021, 1, 25),
+        simulation_date=TEST_STORE["opening_date"],
     )
 
     assert opened == 1
@@ -174,29 +200,31 @@ def test_simulate_store_openings_creates_scheduled_store(
             FROM stores
             WHERE store_name = %s
             """,
-            ("QueryCash Dallas Downtown",),
+            (TEST_STORE["store_name"],),
         )
 
         store = cur.fetchone()
 
     assert store == (
-        "QueryCash Dallas Downtown",
-        "Dallas",
-        "Medium Supermarket",
-        date(2021, 1, 25),
+        TEST_STORE["store_name"],
+        TEST_STORE["city"],
+        TEST_STORE["store_format"],
+        TEST_STORE["opening_date"],
         True,
         "test_runner",
     )
 
+
 def test_store_opening_creates_initial_workforce(
     db_connection,
+    test_store_schedule,
 ):
     rng = random.Random(42)
 
     opened = simulate_store_openings(
         conn=db_connection,
         rng=rng,
-        simulation_date=date(2021, 1, 25),
+        simulation_date=TEST_STORE["opening_date"],
     )
 
     assert opened == 1
@@ -214,7 +242,7 @@ def test_store_opening_creates_initial_workforce(
                 ON s.store_id = e.store_id
             WHERE s.store_name = %s
             """,
-            ("QueryCash Dallas Downtown",),
+            (TEST_STORE["store_name"],),
         )
 
         total_employees, active_employees = cur.fetchone()
@@ -230,7 +258,7 @@ def test_store_opening_creates_initial_workforce(
             WHERE s.store_name = %s
               AND ec.end_date IS NULL
             """,
-            ("QueryCash Dallas Downtown",),
+            (TEST_STORE["store_name"],),
         )
 
         active_contracts = cur.fetchone()[0]
@@ -239,15 +267,17 @@ def test_store_opening_creates_initial_workforce(
     assert active_employees == 35
     assert active_contracts == 35
 
+
 def test_store_opening_creates_expected_staffing(
     db_connection,
+    test_store_schedule,
 ):
     rng = random.Random(42)
 
     simulate_store_openings(
         conn=db_connection,
         rng=rng,
-        simulation_date=date(2021, 1, 25),
+        simulation_date=TEST_STORE["opening_date"],
     )
 
     with db_connection.cursor() as cur:
@@ -265,7 +295,7 @@ def test_store_opening_creates_expected_staffing(
               AND e.is_active = true
             GROUP BY er.role_name
             """,
-            ("QueryCash Dallas Downtown",),
+            (TEST_STORE["store_name"],),
         )
 
         actual_staffing = dict(cur.fetchall())
@@ -280,15 +310,17 @@ def test_store_opening_creates_expected_staffing(
         "Online Picker": 6,
     }
 
+
 def test_store_opening_creates_initial_inventory(
     db_connection,
+    test_store_schedule,
 ):
     rng = random.Random(42)
 
     simulate_store_openings(
         conn=db_connection,
         rng=rng,
-        simulation_date=date(2021, 1, 25),
+        simulation_date=TEST_STORE["opening_date"],
     )
 
     with db_connection.cursor() as cur:
@@ -319,7 +351,7 @@ def test_store_opening_creates_initial_inventory(
                 ON s.store_id = i.store_id
             WHERE s.store_name = %s
             """,
-            ("QueryCash Dallas Downtown",),
+            (TEST_STORE["store_name"],),
         )
 
         (
