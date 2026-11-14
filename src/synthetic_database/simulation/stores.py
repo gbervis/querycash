@@ -189,25 +189,14 @@ def initialize_store_inventory(
 
             cur.execute(
                 """
-                INSERT INTO inventory (
-                    store_id,
-                    product_id,
-                    stock_on_hand,
-                    last_restock_date,
-                    aisle_location,
-                    reorder_level,
-                    updated_at
-                )
-                VALUES (
-                    %s, %s, %s, %s,
-                    %s, %s, %s
+                SELECT create_store_inventory_item(
+                    %s, %s, %s, %s, %s, %s
                 )
                 """,
                 (
                     store_id,
                     product_id,
                     stock_on_hand,
-                    None,
                     aisle_location,
                     reorder_level,
                     event_datetime,

@@ -67,25 +67,3 @@ ALTER FUNCTION create_store(
     timestamp
 )
 OWNER TO synthetic_owner;
-
-REVOKE EXECUTE ON FUNCTION create_store(
-    varchar,
-    varchar,
-    varchar,
-    varchar,
-    varchar,
-    date,
-    timestamp
-)
-FROM PUBLIC, synthetic_business;
-
-GRANT EXECUTE ON FUNCTION create_store(
-    varchar,
-    varchar,
-    varchar,
-    varchar,
-    varchar,
-    date,
-    timestamp
-)
-TO synthetic_admin, synthetic_test;

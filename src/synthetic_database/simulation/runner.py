@@ -85,12 +85,12 @@ def simulate_day(
 
     stores_opened = 0
 
-    if admin_conn is not None:
-        stores_opened = simulate_store_openings(
-            conn=admin_conn,
-            rng=rng,
-            simulation_date=simulation_date,
-        )
+    stores_opened = simulate_store_openings(
+        conn=conn,
+        rng=rng,
+        simulation_date=simulation_date,
+    )
+
     
     supplier_cost_changes = 0
     product_price_changes = 0

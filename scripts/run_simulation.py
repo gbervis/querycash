@@ -10,8 +10,6 @@ from synthetic_database.simulation_config import (
 
 
 DATABASE_USER = "business_app"
-ADMIN_DATABASE_USER = "admin01"
-
 
 def main() -> None:
     """Run the configured synthetic business simulation."""
@@ -34,28 +32,23 @@ def main() -> None:
     )
 
     conn = get_connection(DATABASE_USER)
-    admin_conn = get_connection(ADMIN_DATABASE_USER)
     
     try:
         results = simulate_date_range(
             conn=conn,
-            admin_conn=admin_conn,
             start_date=start_date,
             end_date=end_date,
             scale=config.scale,
             random_seed=config.random_seed,
         )
     
-        admin_conn.commit()
         conn.commit()
     
     except Exception:
-        admin_conn.rollback()
         conn.rollback()
         raise
     
     finally:
-        admin_conn.close()
         conn.close()
 
     total_sales = sum(
