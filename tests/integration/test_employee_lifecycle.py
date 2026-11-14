@@ -9,6 +9,7 @@ from faker import Faker
 from synthetic_database.simulation.employees import (
     simulate_employee_changes,
     simulate_employee_turnover,
+    simulate_workforce_growth,
     stochastic_round,
 )
 
@@ -507,3 +508,36 @@ def test_employee_changes_preserve_replacements_and_apply_growth(
 
     assert metrics["internal_promotions"] >= 0
     assert metrics["growth_hires"] >= 0
+
+def test_workforce_growth_creates_occasional_hires(
+    db_connection,
+    next_simulation_month,
+):
+    """
+    Workforce growth should produce hires over repeated monthly
+    events even when expected growth per store is below one.
+    """
+
+    rng = random.Random(42)
+
+    fake = Faker("en_US")
+    fake.seed_instance(42)
+
+    total_growth_hires = 0
+
+    for month_offset in range(24):
+        event_datetime = (
+            next_simulation_month
+            + timedelta(days=31 * month_offset)
+            + timedelta(hours=10)
+        )
+
+        total_growth_hires += simulate_workforce_growth(
+            conn=db_connection,
+            rng=rng,
+            fake=fake,
+            scale="small",
+            event_datetime=event_datetime,
+        )
+
+    assert total_growth_hires > 0
