@@ -49,3 +49,20 @@ def next_simulation_month() -> datetime:
         result += timedelta(days=1)
 
     return result
+
+@pytest.fixture
+def simulation_end_datetime() -> datetime:
+    """Return the configured simulation end date at noon."""
+    config = load_simulation_config()
+
+    if config.end_datetime is None:
+        raise ValueError(
+            "end_datetime must be configured for integration tests"
+        )
+
+    return config.end_datetime.replace(
+        hour=12,
+        minute=0,
+        second=0,
+        microsecond=0,
+    )

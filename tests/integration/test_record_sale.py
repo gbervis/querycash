@@ -13,12 +13,11 @@ from datetime import timedelta
 import psycopg
 import pytest
 
-from synthetic_database.db import get_connection
 
-import pytest
-from synthetic_database.db import get_connection
-
-def test_record_sale_creates_sale(db_connection):
+def test_record_sale_creates_sale(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that record_sale() creates a valid sale record."""
     with db_connection.cursor() as cursor:
         # Select existing related data instead of relying on hard-coded IDs.
@@ -36,7 +35,11 @@ def test_record_sale_creates_sale(db_connection):
             """
         )
 
-        store_id, employee_id, product_id = cursor.fetchone()
+        row = cursor.fetchone()
+
+        assert row is not None
+
+        store_id, employee_id, product_id = row
 
         cursor.execute(
             """
@@ -44,7 +47,7 @@ def test_record_sale_creates_sale(db_connection):
                 %s,
                 NULL,
                 %s,
-                TIMESTAMP '2021-01-03 12:00:00',
+                %s,
                 'CARD',
                 %s::jsonb
             );
@@ -52,6 +55,7 @@ def test_record_sale_creates_sale(db_connection):
             (
                 store_id,
                 employee_id,
+                simulation_end_datetime,
                 f'[{{"product_id": {product_id}, "quantity": 1}}]',
             ),
         )
@@ -78,7 +82,11 @@ def test_record_sale_creates_sale(db_connection):
         assert sale[1] == employee_id
         assert sale[2] > 0
 
-def test_record_sale_decreases_inventory(db_connection):
+
+def test_record_sale_decreases_inventory(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that record_sale() decreases inventory by the quantity sold."""
     with db_connection.cursor() as cursor:
         # Select a valid store, employee, and stocked product.
@@ -110,7 +118,7 @@ def test_record_sale_decreases_inventory(db_connection):
                 %s,
                 NULL,
                 %s,
-                TIMESTAMP '2021-01-03 12:00:00',
+                %s,
                 'CARD',
                 %s::jsonb
             );
@@ -118,6 +126,7 @@ def test_record_sale_decreases_inventory(db_connection):
             (
                 store_id,
                 employee_id,
+                simulation_end_datetime,
                 (
                     f'[{{"product_id": {product_id}, '
                     f'"quantity": {quantity_sold}}}]'
@@ -140,7 +149,11 @@ def test_record_sale_decreases_inventory(db_connection):
 
         assert stock_after == stock_before - quantity_sold
 
-def test_record_sale_creates_inventory_movement(db_connection):
+
+def test_record_sale_creates_inventory_movement(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that a sale creates the corresponding inventory movement."""
     with db_connection.cursor() as cursor:
         # Select a valid store, employee, and stocked product.
@@ -171,7 +184,7 @@ def test_record_sale_creates_inventory_movement(db_connection):
                 %s,
                 NULL,
                 %s,
-                TIMESTAMP '2021-01-03 12:00:00',
+                %s,
                 'CARD',
                 %s::jsonb
             );
@@ -179,6 +192,7 @@ def test_record_sale_creates_inventory_movement(db_connection):
             (
                 store_id,
                 employee_id,
+                simulation_end_datetime,
                 (
                     f'[{{"product_id": {product_id}, '
                     f'"quantity": {quantity_sold}}}]'
@@ -216,7 +230,11 @@ def test_record_sale_creates_inventory_movement(db_connection):
         assert movement_store_id == store_id
         assert movement_product_id == product_id
 
-def test_record_sale_creates_multiple_sale_items(db_connection):
+
+def test_record_sale_creates_multiple_sale_items(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that record_sale() creates one sale item per product sold."""
     with db_connection.cursor() as cursor:
         # Select two different products stocked by the same store.
@@ -258,7 +276,7 @@ def test_record_sale_creates_multiple_sale_items(db_connection):
                 %s,
                 NULL,
                 %s,
-                TIMESTAMP '2021-01-03 12:00:00',
+                %s,
                 'CARD',
                 %s::jsonb
             );
@@ -266,6 +284,7 @@ def test_record_sale_creates_multiple_sale_items(db_connection):
             (
                 store_id,
                 employee_id,
+                simulation_end_datetime,
                 (
                     f'[{{"product_id": {product_id_1}, "quantity": 2}}, '
                     f'{{"product_id": {product_id_2}, "quantity": 1}}]'
@@ -300,7 +319,11 @@ def test_record_sale_creates_multiple_sale_items(db_connection):
         assert sale_items[1][1] == product_id_2
         assert sale_items[1][2] == 1
 
-def test_record_sale_calculates_total_amount(db_connection):
+
+def test_record_sale_calculates_total_amount(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that the sale total equals the sum of its sale items."""
     with db_connection.cursor() as cursor:
         # Select two products stocked by the same store.
@@ -342,7 +365,7 @@ def test_record_sale_calculates_total_amount(db_connection):
                 %s,
                 NULL,
                 %s,
-                TIMESTAMP '2021-01-03 12:00:00',
+                %s,
                 'CARD',
                 %s::jsonb
             );
@@ -350,6 +373,7 @@ def test_record_sale_calculates_total_amount(db_connection):
             (
                 store_id,
                 employee_id,
+                simulation_end_datetime,
                 (
                     f'[{{"product_id": {product_id_1}, "quantity": 2}}, '
                     f'{{"product_id": {product_id_2}, "quantity": 3}}]'
@@ -384,7 +408,11 @@ def test_record_sale_calculates_total_amount(db_connection):
 
         assert actual_total == expected_total
 
-def test_record_sale_rejects_empty_items(db_connection):
+
+def test_record_sale_rejects_empty_items(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that record_sale() rejects a sale without items."""
     with db_connection.cursor() as cursor:
         # Select a valid store and employee so that only the item list is invalid.
@@ -418,18 +446,24 @@ def test_record_sale_rejects_empty_items(db_connection):
                     %s,
                     NULL,
                     %s,
-                    TIMESTAMP '2021-01-03 12:00:00',
+                    %s,
                     'CARD',
                     '[]'::jsonb
                 );
                 """,
-                (store_id, employee_id),
+                (
+                    store_id,
+                    employee_id,
+                    simulation_end_datetime,
+                ),
             )
+
 
 @pytest.mark.parametrize("invalid_quantity", [0, -1])
 def test_record_sale_rejects_invalid_quantity(
     db_connection,
     invalid_quantity,
+    simulation_end_datetime,
 ):
     """Verify that record_sale() rejects zero and negative quantities."""
     with db_connection.cursor() as cursor:
@@ -464,7 +498,7 @@ def test_record_sale_rejects_invalid_quantity(
                     %s,
                     NULL,
                     %s,
-                    TIMESTAMP '2021-01-03 12:00:00',
+                    %s,
                     'CARD',
                     %s::jsonb
                 );
@@ -472,6 +506,7 @@ def test_record_sale_rejects_invalid_quantity(
                 (
                     store_id,
                     employee_id,
+                    simulation_end_datetime,
                     (
                         f'[{{"product_id": {product_id}, '
                         f'"quantity": {invalid_quantity}}}]'
@@ -479,7 +514,11 @@ def test_record_sale_rejects_invalid_quantity(
                 ),
             )
 
-def test_record_sale_rejects_unstocked_product(db_connection):
+
+def test_record_sale_rejects_unstocked_product(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that a sale rejects a product not stocked by the store."""
     with db_connection.cursor() as cursor:
         # Select a valid store and employee.
@@ -504,7 +543,8 @@ def test_record_sale_rejects_unstocked_product(db_connection):
 
         store_id, employee_id = row
 
-        # Select a product that exists but is not stocked by this store.
+        # Select a product with a valid price at the configured simulation end
+        # that is not stocked by this store.
         cursor.execute(
             """
             SELECT p.product_id
@@ -514,12 +554,10 @@ def test_record_sale_rejects_unstocked_product(db_connection):
                   SELECT 1
                   FROM product_prices AS pp
                   WHERE pp.product_id = p.product_id
-                    AND pp.valid_from
-                        <= TIMESTAMP '2021-01-03 12:00:00'
+                    AND pp.valid_from <= %s
                     AND (
                         pp.valid_to IS NULL
-                        OR pp.valid_to
-                            > TIMESTAMP '2021-01-03 12:00:00'
+                        OR pp.valid_to > %s
                     )
               )
               AND NOT EXISTS (
@@ -531,7 +569,11 @@ def test_record_sale_rejects_unstocked_product(db_connection):
             ORDER BY p.product_id
             LIMIT 1;
             """,
-            (store_id,),
+            (
+                simulation_end_datetime,
+                simulation_end_datetime,
+                store_id,
+            ),
         )
 
         row = cursor.fetchone()
@@ -553,7 +595,7 @@ def test_record_sale_rejects_unstocked_product(db_connection):
                     %s,
                     NULL,
                     %s,
-                    TIMESTAMP '2021-01-03 12:00:00',
+                    %s,
                     'CARD',
                     %s::jsonb
                 );
@@ -561,6 +603,7 @@ def test_record_sale_rejects_unstocked_product(db_connection):
                 (
                     store_id,
                     employee_id,
+                    simulation_end_datetime,
                     (
                         f'[{{"product_id": {product_id}, '
                         f'"quantity": 1}}]'
@@ -568,7 +611,11 @@ def test_record_sale_rejects_unstocked_product(db_connection):
                 ),
             )
 
-def test_record_sale_rolls_back_on_failure(db_connection):
+
+def test_record_sale_rolls_back_on_failure(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that a failed sale does not leave partial changes."""
     with db_connection.cursor() as cursor:
         # Select a valid store, employee, and stocked product.
@@ -609,12 +656,10 @@ def test_record_sale_rolls_back_on_failure(db_connection):
                   SELECT 1
                   FROM product_prices AS pp
                   WHERE pp.product_id = p.product_id
-                    AND pp.valid_from
-                        <= TIMESTAMP '2021-01-03 12:00:00'
+                    AND pp.valid_from <= %s
                     AND (
                         pp.valid_to IS NULL
-                        OR pp.valid_to
-                            > TIMESTAMP '2021-01-03 12:00:00'
+                        OR pp.valid_to > %s
                     )
               )
               AND NOT EXISTS (
@@ -626,7 +671,11 @@ def test_record_sale_rolls_back_on_failure(db_connection):
             ORDER BY p.product_id
             LIMIT 1;
             """,
-            (store_id,),
+            (
+                simulation_end_datetime,
+                simulation_end_datetime,
+                store_id,
+            ),
         )
 
         row = cursor.fetchone()
@@ -656,7 +705,7 @@ def test_record_sale_rolls_back_on_failure(db_connection):
                     %s,
                     NULL,
                     %s,
-                    TIMESTAMP '2021-01-03 12:00:00',
+                    %s,
                     'CARD',
                     %s::jsonb
                 );
@@ -664,6 +713,7 @@ def test_record_sale_rolls_back_on_failure(db_connection):
                 (
                     store_id,
                     employee_id,
+                    simulation_end_datetime,
                     (
                         f'[{{"product_id": {stocked_product_id}, '
                         f'"quantity": 2}}, '
@@ -695,6 +745,7 @@ def test_record_sale_rolls_back_on_failure(db_connection):
 
         assert stock_after == stock_before
         assert sales_after == sales_before
+
 
 def test_record_sale_rejects_product_without_valid_price(db_connection):
     """Verify that a sale rejects a product without a valid price."""
@@ -733,7 +784,7 @@ def test_record_sale_rejects_product_without_valid_price(db_connection):
             first_price_date,
         ) = row
 
-        # Use a timestamp before the product's first available price.
+        # Deliberately use a timestamp before the product's first price.
         sale_datetime = first_price_date - timedelta(seconds=1)
 
         with pytest.raises(
@@ -762,7 +813,11 @@ def test_record_sale_rejects_product_without_valid_price(db_connection):
                 ),
             )
 
-def test_record_sale_rejects_inactive_store(db_connection):
+
+def test_record_sale_rejects_inactive_store(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that record_sale() rejects sales from an inactive store."""
     with db_connection.cursor() as cursor:
         # Select a valid store, employee, and stocked product.
@@ -812,7 +867,7 @@ def test_record_sale_rejects_inactive_store(db_connection):
                     %s,
                     NULL,
                     %s,
-                    TIMESTAMP '2021-01-03 12:00:00',
+                    %s,
                     'CARD',
                     %s::jsonb
                 );
@@ -820,6 +875,7 @@ def test_record_sale_rejects_inactive_store(db_connection):
                 (
                     store_id,
                     employee_id,
+                    simulation_end_datetime,
                     (
                         f'[{{"product_id": {product_id}, '
                         f'"quantity": 1}}]'
@@ -827,7 +883,11 @@ def test_record_sale_rejects_inactive_store(db_connection):
                 ),
             )
 
-def test_record_sale_rejects_inactive_employee(db_connection):
+
+def test_record_sale_rejects_inactive_employee(
+    db_connection,
+    simulation_end_datetime,
+):
     """Verify that record_sale() rejects sales by an inactive employee."""
     with db_connection.cursor() as cursor:
         cursor.execute(
@@ -876,7 +936,7 @@ def test_record_sale_rejects_inactive_employee(db_connection):
                     %s,
                     NULL,
                     %s,
-                    TIMESTAMP '2021-01-03 12:00:00',
+                    %s,
                     'CARD',
                     %s::jsonb
                 );
@@ -884,6 +944,7 @@ def test_record_sale_rejects_inactive_employee(db_connection):
                 (
                     store_id,
                     employee_id,
+                    simulation_end_datetime,
                     (
                         f'[{{"product_id": {product_id}, '
                         f'"quantity": 1}}]'
