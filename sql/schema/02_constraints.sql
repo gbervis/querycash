@@ -413,3 +413,11 @@ UNIQUE (goods_receipt_id, line_number);
 ALTER TABLE movement_returns
 ADD CONSTRAINT uq_movement_returns_return_item
 UNIQUE (return_id, line_number);
+
+-- ============================================================
+-- STORES
+-- ============================================================
+
+ALTER TABLE stores
+ADD CONSTRAINT uq_stores_store_name
+UNIQUE (store_name);

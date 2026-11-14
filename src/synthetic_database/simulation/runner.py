@@ -35,6 +35,10 @@ from synthetic_database.simulation.employees import (
     simulate_employee_changes,
 )
 
+from synthetic_database.simulation.stores import (
+    simulate_store_openings
+)
+
 SUNDAY = 6
 
 
@@ -57,6 +61,7 @@ def simulate_day(
     scale: str,
     rng: random.Random,
     annual_inflation: float,
+    admin_conn: psycopg.Connection | None = None,
 ) -> dict:
     if simulation_date.weekday() == SUNDAY:
         return {
@@ -75,8 +80,18 @@ def simulate_day(
             "employee_replacement_hires": 0,
             "employee_promotions": 0,
             "employee_growth_hires": 0,
+            "stores_opened": 0,
         }
 
+    stores_opened = 0
+
+    if admin_conn is not None:
+        stores_opened = simulate_store_openings(
+            conn=admin_conn,
+            rng=rng,
+            simulation_date=simulation_date,
+        )
+    
     supplier_cost_changes = 0
     product_price_changes = 0
     new_customers = 0
@@ -207,6 +222,7 @@ def simulate_day(
         "employee_replacement_hires": employee_replacement_hires,
         "employee_promotions": employee_promotions,
         "employee_growth_hires": employee_growth_hires,
+        "stores_opened": stores_opened,
     }
 
 
@@ -216,6 +232,7 @@ def simulate_date_range(
     end_date: date,
     scale: str,
     random_seed: int,
+    admin_conn: psycopg.Connection | None = None,
 ) -> list[dict]:
     """
     Simulate business activity over a date range.
@@ -247,11 +264,14 @@ def simulate_date_range(
                 )
 
             result = simulate_day(
-                conn,
-                current_date,
-                scale,
-                rng,
-                annual_inflation_by_year[current_date.year],
+                conn=conn,
+                admin_conn=admin_conn,
+                simulation_date=current_date,
+                scale=scale,
+                rng=rng,
+                annual_inflation=(
+                    annual_inflation_by_year[current_date.year]
+                ),
             )
 
             results.append(result)

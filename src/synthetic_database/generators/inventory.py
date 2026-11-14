@@ -35,12 +35,12 @@ INVENTORY_BATCH_SIZE = 5_000
 
 
 def generate_aisle_location(
-    context: InitializationContext,
+    rng,
     store_format: str,
 ) -> str:
     """Generate a synthetic aisle location for a product."""
 
-    aisle_number = context.rng.randint(
+    aisle_number = rng.randint(
         1,
         AISLE_COUNT[store_format],
     )
@@ -151,7 +151,7 @@ def load_initial_inventory(
                 )
 
                 aisle_location = generate_aisle_location(
-                    context,
+                    context.rng,
                     store_format,
                 )
 

@@ -61,6 +61,7 @@ def test_simulate_day_skips_sunday(
         "employee_replacement_hires": 0,
         "employee_promotions": 0,
         "employee_growth_hires": 0,
+        "stores_opened": 0,
     }
 
 

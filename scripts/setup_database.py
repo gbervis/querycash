@@ -67,6 +67,7 @@ FUNCTION_FILES = [
     PROJECT_ROOT / "sql" / "functions" / "terminate_employee.sql",
     PROJECT_ROOT / "sql" / "functions" / "hire_employee.sql",
     PROJECT_ROOT / "sql" / "functions" / "promote_employee.sql",
+    PROJECT_ROOT / "sql" / "functions" / "create_store.sql",
 ]
 
 load_dotenv()
