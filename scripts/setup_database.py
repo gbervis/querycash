@@ -9,7 +9,7 @@
 #  │
 #  │   connection closes
 #  │
-#  └── connect → synthetic_supermarket
+#  └── connect → querycash
 #         │
 #         ├── SET ROLE synthetic_owner
 #         └── execute 01_tables.sql
