@@ -1,0 +1,54 @@
+"""Simulation run tracking operations."""
+
+from datetime import date
+
+import psycopg
+
+
+def create_simulation_run(
+    conn: psycopg.Connection,
+    start_date: date,
+    target_end_date: date,
+) -> int:
+    """Create a simulation run and return its identifier."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT create_simulation_run(%s, %s)
+            """,
+            (start_date, target_end_date),
+        )
+
+        return cursor.fetchone()[0]
+
+
+def update_simulation_checkpoint(
+    conn: psycopg.Connection,
+    run_id: int,
+    completed_date: date,
+) -> None:
+    """Record the last successfully simulated date."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT update_simulation_checkpoint(%s, %s)
+            """,
+            (run_id, completed_date),
+        )
+
+
+def complete_simulation_run(
+    conn: psycopg.Connection,
+    run_id: int,
+) -> None:
+    """Mark a simulation run as completed."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT complete_simulation_run(%s)
+            """,
+            (run_id,),
+        )

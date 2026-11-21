@@ -8,6 +8,10 @@ from synthetic_database.simulation_config import (
     load_simulation_config,
 )
 
+from synthetic_database.simulation.run_tracking import (
+    complete_simulation_run,
+    create_simulation_run,
+)
 
 DATABASE_USER = "business_app"
 
@@ -34,12 +38,26 @@ def main() -> None:
     conn = get_connection(DATABASE_USER)
     
     try:
+        run_id = create_simulation_run(
+            conn=conn,
+            start_date=start_date,
+            target_end_date=end_date,
+        )
+    
+        conn.commit()
+    
         results = simulate_date_range(
             conn=conn,
             start_date=start_date,
             end_date=end_date,
             scale=config.scale,
             random_seed=config.random_seed,
+            run_id=run_id,
+        )
+    
+        complete_simulation_run(
+            conn=conn,
+            run_id=run_id,
         )
     
         conn.commit()

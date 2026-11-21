@@ -1,0 +1,152 @@
+"""Integration tests for simulation run tracking."""
+
+from datetime import date
+
+import pytest
+
+from synthetic_database.db import get_connection
+
+
+@pytest.fixture
+def business_connection():
+    """Provide a business connection and roll back changes after each test."""
+    conn = get_connection("business_app")
+
+    try:
+        yield conn
+    finally:
+        conn.rollback()
+        conn.close()
+
+
+def test_business_app_can_create_simulation_run(
+    business_connection,
+):
+    with business_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT create_simulation_run(%s, %s)
+            """,
+            (
+                date(2021, 1, 4),
+                date(2021, 3, 1),
+            ),
+        )
+
+        run_id = cursor.fetchone()[0]
+
+        cursor.execute(
+            """
+            SELECT
+                start_date,
+                target_end_date,
+                last_completed_date,
+                status,
+                finished_at
+            FROM simulation_runs
+            WHERE run_id = %s
+            """,
+            (run_id,),
+        )
+
+        row = cursor.fetchone()
+
+    assert row == (
+        date(2021, 1, 4),
+        date(2021, 3, 1),
+        None,
+        "running",
+        None,
+    )
+
+
+def test_business_app_can_update_simulation_checkpoint(
+    business_connection,
+):
+    with business_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT create_simulation_run(%s, %s)
+            """,
+            (
+                date(2021, 1, 4),
+                date(2021, 3, 1),
+            ),
+        )
+
+        run_id = cursor.fetchone()[0]
+
+        cursor.execute(
+            """
+            SELECT update_simulation_checkpoint(%s, %s)
+            """,
+            (
+                run_id,
+                date(2021, 1, 10),
+            ),
+        )
+
+        cursor.execute(
+            """
+            SELECT last_completed_date
+            FROM simulation_runs
+            WHERE run_id = %s
+            """,
+            (run_id,),
+        )
+
+        last_completed_date = cursor.fetchone()[0]
+
+    assert last_completed_date == date(2021, 1, 10)
+
+
+def test_business_app_can_complete_simulation_run(
+    business_connection,
+):
+    with business_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT create_simulation_run(%s, %s)
+            """,
+            (
+                date(2021, 1, 4),
+                date(2021, 3, 1),
+            ),
+        )
+
+        run_id = cursor.fetchone()[0]
+
+        cursor.execute(
+            """
+            SELECT update_simulation_checkpoint(%s, %s)
+            """,
+            (
+                run_id,
+                date(2021, 3, 1),
+            ),
+        )
+
+        cursor.execute(
+            """
+            SELECT complete_simulation_run(%s)
+            """,
+            (run_id,),
+        )
+
+        cursor.execute(
+            """
+            SELECT
+                last_completed_date,
+                status,
+                finished_at
+            FROM simulation_runs
+            WHERE run_id = %s
+            """,
+            (run_id,),
+        )
+
+        row = cursor.fetchone()
+
+    assert row[0] == date(2021, 3, 1)
+    assert row[1] == "completed"
+    assert row[2] is not None

@@ -69,6 +69,9 @@ FUNCTION_FILES = [
     PROJECT_ROOT / "sql" / "functions" / "promote_employee.sql",
     PROJECT_ROOT / "sql" / "functions" / "create_store.sql",
     PROJECT_ROOT / "sql" / "functions" / "create_store_inventory_item.sql",
+    PROJECT_ROOT / "sql" / "functions" / "create_simulation_run.sql",
+    PROJECT_ROOT / "sql" / "functions" / "update_simulation_checkpoint.sql",
+    PROJECT_ROOT / "sql" / "functions" / "complete_simulation_run.sql",
 ]
 
 load_dotenv()

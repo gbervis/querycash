@@ -8,6 +8,9 @@ from synthetic_database.simulation.runner import (
     simulate_day,
 )
 
+from synthetic_database.simulation.run_tracking import (
+    create_simulation_run,
+)
 
 TEST_DATE = date(2021, 1, 4)
 
@@ -71,12 +74,19 @@ def test_simulate_date_range_includes_all_dates(
     start_date = date(2021, 1, 4)
     end_date = date(2021, 1, 10)
 
+    run_id = create_simulation_run(
+        conn=db_connection,
+        start_date=start_date,
+        target_end_date=end_date,
+    )
+    
     results = simulate_date_range(
         db_connection,
         start_date,
         end_date,
         scale="small",
         random_seed=42,
+        run_id=run_id,
     )
 
     assert len(results) == 7
@@ -106,6 +116,7 @@ def test_simulate_date_range_rejects_invalid_range(
             end_date,
             scale="small",
             random_seed=42,
+            run_id=0,
         )
     except ValueError as exc:
         assert str(exc) == (

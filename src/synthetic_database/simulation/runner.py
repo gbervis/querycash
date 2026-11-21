@@ -39,6 +39,10 @@ from synthetic_database.simulation.stores import (
     simulate_store_openings
 )
 
+from synthetic_database.simulation.run_tracking import (
+    update_simulation_checkpoint,
+)
+
 SUNDAY = 6
 
 
@@ -61,7 +65,6 @@ def simulate_day(
     scale: str,
     rng: random.Random,
     annual_inflation: float,
-    admin_conn: psycopg.Connection | None = None,
 ) -> dict:
     if simulation_date.weekday() == SUNDAY:
         return {
@@ -232,7 +235,7 @@ def simulate_date_range(
     end_date: date,
     scale: str,
     random_seed: int,
-    admin_conn: psycopg.Connection | None = None,
+    run_id: int,
 ) -> list[dict]:
     """
     Simulate business activity over a date range.
@@ -265,7 +268,6 @@ def simulate_date_range(
 
             result = simulate_day(
                 conn=conn,
-                admin_conn=admin_conn,
                 simulation_date=current_date,
                 scale=scale,
                 rng=rng,
@@ -275,6 +277,14 @@ def simulate_date_range(
             )
 
             results.append(result)
+            
+            update_simulation_checkpoint(
+                conn=conn,
+                run_id=run_id,
+                completed_date=current_date,
+            )
+            
+            conn.commit()
 
             progress.set_postfix(
                 date=current_date.isoformat()
