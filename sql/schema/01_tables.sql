@@ -276,3 +276,13 @@ CREATE TABLE movement_returns (
     return_id bigint NOT NULL,
     line_number integer NOT NULL
 );
+
+CREATE TABLE simulation_runs (
+    run_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    started_at timestamp NOT NULL,
+    finished_at timestamp,
+    start_date date NOT NULL,
+    target_end_date date NOT NULL,
+    last_completed_date date,
+    status varchar(20) NOT NULL
+);

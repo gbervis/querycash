@@ -421,3 +421,22 @@ UNIQUE (return_id, line_number);
 ALTER TABLE stores
 ADD CONSTRAINT uq_stores_store_name
 UNIQUE (store_name);
+
+-- ============================================================
+-- Simulation runs
+-- ============================================================
+
+ALTER TABLE simulation_runs
+ADD CONSTRAINT chk_simulation_runs_status
+CHECK (status IN ('running', 'completed', 'failed'));
+
+ALTER TABLE simulation_runs
+ADD CONSTRAINT chk_simulation_runs_dates
+CHECK (target_end_date >= start_date);
+
+ALTER TABLE simulation_runs
+ADD CONSTRAINT chk_simulation_runs_last_completed
+CHECK (
+    last_completed_date IS NULL
+    OR last_completed_date BETWEEN start_date AND target_end_date
+);
