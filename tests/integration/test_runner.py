@@ -87,6 +87,7 @@ def test_simulate_date_range_includes_all_dates(
         scale="small",
         random_seed=42,
         run_id=run_id,
+        commit_daily=False,
     )
 
     assert len(results) == 7
@@ -117,6 +118,7 @@ def test_simulate_date_range_rejects_invalid_range(
             scale="small",
             random_seed=42,
             run_id=0,
+            commit_daily=False,
         )
     except ValueError as exc:
         assert str(exc) == (

@@ -236,6 +236,7 @@ def simulate_date_range(
     scale: str,
     random_seed: int,
     run_id: int,
+    commit_daily: bool = True,
 ) -> list[dict]:
     """
     Simulate business activity over a date range.
@@ -283,8 +284,9 @@ def simulate_date_range(
                 run_id=run_id,
                 completed_date=current_date,
             )
-            
-            conn.commit()
+
+            if commit_daily:
+                conn.commit()
 
             progress.set_postfix(
                 date=current_date.isoformat()
