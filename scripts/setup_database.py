@@ -155,6 +155,7 @@ def create_database(connection, database_name: str) -> None:
         )
 
     print(f"Created database '{database_name}'.")
+    return True
 
 
 def execute_sql_file(
@@ -236,33 +237,29 @@ def main() -> None:
             "synthetic_auditor",
         )
 
-        create_database(connection, DB_NAME)
+        database_created = create_database(connection, DB_NAME)
 
-    # Create the database schema
-    with psycopg.connect(
-        host=DB_HOST,
-        port=DB_PORT,
-        dbname=DB_NAME,
-        user="postgres",
-        password=postgres_password,
-    ) as connection:
-        for file_path in SCHEMA_FILES:
-            execute_sql_file(
-                connection,
-                file_path,
-            )
-
-        for file_path in FUNCTION_FILES:
-            execute_sql_file(
-                connection,
-                file_path,
-            )
-
-        for file_path in PERMISSION_FILES:
-            execute_sql_file(
-                connection,
-                file_path,
-            )
+    if database_created:
+        with psycopg.connect(
+            host=DB_HOST,
+            port=DB_PORT,
+            dbname=DB_NAME,
+            user="postgres",
+            password=postgres_password,
+        ) as connection:
+            for file_path in SCHEMA_FILES:
+                execute_sql_file(connection, file_path)
+    
+            for file_path in FUNCTION_FILES:
+                execute_sql_file(connection, file_path)
+    
+            for file_path in PERMISSION_FILES:
+                execute_sql_file(connection, file_path)
+    else:
+        print(
+            f"Database '{DB_NAME}' is already initialized. "
+            "Existing data was preserved."
+        )
 
 
 
