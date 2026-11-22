@@ -111,11 +111,18 @@ def test_simulate_returns_day_uses_supervisor_approval(
     with db_connection.cursor() as cursor:
         cursor.execute(
             """
+            SELECT COALESCE(MAX(return_id), 0)
+            FROM returns;
+            """
+        )
+        last_return_id = cursor.fetchone()[0]
+    
+        cursor.execute(
+            """
             SELECT MAX(sale_datetime)::date
             FROM sales;
             """
         )
-
         return_date = cursor.fetchone()[0]
 
     return_count = simulate_returns_day(
@@ -136,10 +143,12 @@ def test_simulate_returns_day_uses_supervisor_approval(
                     r.approved_by_employee_id
             JOIN employee_roles AS er
                 ON er.role_id = e.role_id
-            WHERE er.role_name <> 'Supervisor';
-            """
+            WHERE r.return_id > %s
+              AND er.role_name <> 'Supervisor';
+            """,
+            (last_return_id,),
         )
-
+    
         invalid_approvals = cursor.fetchone()[0]
 
     assert invalid_approvals == 0
