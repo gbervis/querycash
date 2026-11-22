@@ -80,3 +80,16 @@ def complete_simulation_run(
             """,
             (run_id,),
         )
+
+def fail_abandoned_simulation_runs(
+    conn: psycopg.Connection,
+) -> int:
+    """Mark unfinished simulation runs as failed."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT fail_abandoned_simulation_runs()
+            """
+        )
+        return cursor.fetchone()[0]

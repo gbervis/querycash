@@ -9,6 +9,7 @@ from synthetic_database.db import get_connection
 from synthetic_database.simulation.run_tracking import (
     complete_simulation_run,
     create_simulation_run,
+    fail_abandoned_simulation_runs,
     fail_simulation_run,
     get_last_completed_date,
     update_simulation_checkpoint,
@@ -234,3 +235,45 @@ def test_fail_simulation_run_preserves_checkpoint(
     assert status == "failed"
     assert finished_at is not None
     assert last_completed_date == completed_date
+
+def test_fail_abandoned_simulation_runs(
+    business_connection,
+):
+    first_run_id = create_simulation_run(
+        conn=business_connection,
+        start_date=date(2021, 6, 1),
+        target_end_date=date(2021, 6, 5),
+    )
+
+    second_run_id = create_simulation_run(
+        conn=business_connection,
+        start_date=date(2021, 6, 6),
+        target_end_date=date(2021, 6, 10),
+    )
+
+    failed_count = fail_abandoned_simulation_runs(
+        business_connection
+    )
+
+    assert failed_count >= 2
+
+    with business_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                status,
+                finished_at
+            FROM simulation_runs
+            WHERE run_id IN (%s, %s)
+            ORDER BY run_id
+            """,
+            (first_run_id, second_run_id),
+        )
+
+        runs = cursor.fetchall()
+
+    assert len(runs) == 2
+
+    for status, finished_at in runs:
+        assert status == "failed"
+        assert finished_at is not None

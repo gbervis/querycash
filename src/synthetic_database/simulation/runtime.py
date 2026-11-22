@@ -13,6 +13,7 @@ from synthetic_database.simulation_config import (
 from synthetic_database.simulation.run_tracking import (
     complete_simulation_run,
     create_simulation_run,
+    fail_abandoned_simulation_runs,
     fail_simulation_run,
     get_last_completed_date,
 )
@@ -34,7 +35,17 @@ def run_simulation() -> None:
     end_date = config.end_datetime.date()
 
     conn = get_connection(DATABASE_USER)
-
+    
+    abandoned_runs = fail_abandoned_simulation_runs(conn)
+    
+    conn.commit()
+    
+    if abandoned_runs:
+        print(
+            f"Marked {abandoned_runs} abandoned "
+            f"simulation run(s) as failed."
+        )
+    
     last_completed_date = get_last_completed_date(conn)
     
     if last_completed_date is None:
