@@ -6,6 +6,8 @@ import random
 from synthetic_database.simulation.runner import (
     simulate_date_range,
     simulate_day,
+    get_daily_seed,
+    get_yearly_seed,
 )
 
 from synthetic_database.simulation.run_tracking import (
@@ -200,3 +202,46 @@ def test_loyalty_review_does_not_run_every_month(
 
     assert result["gold_upgrades"] == 0
     assert result["silver_upgrades"] == 0
+
+def test_daily_seed_is_deterministic():
+    simulation_date = date(2021, 3, 5)
+
+    first_seed = get_daily_seed(
+        random_seed=42,
+        simulation_date=simulation_date,
+    )
+
+    second_seed = get_daily_seed(
+        random_seed=42,
+        simulation_date=simulation_date,
+    )
+
+    assert first_seed == second_seed
+
+
+def test_daily_seed_changes_by_date():
+    first_seed = get_daily_seed(
+        random_seed=42,
+        simulation_date=date(2021, 3, 5),
+    )
+
+    second_seed = get_daily_seed(
+        random_seed=42,
+        simulation_date=date(2021, 3, 6),
+    )
+
+    assert first_seed != second_seed
+
+
+def test_yearly_seed_is_deterministic():
+    first_seed = get_yearly_seed(
+        random_seed=42,
+        year=2021,
+    )
+
+    second_seed = get_yearly_seed(
+        random_seed=42,
+        year=2021,
+    )
+
+    assert first_seed == second_seed

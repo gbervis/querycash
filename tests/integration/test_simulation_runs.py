@@ -6,6 +6,9 @@ import pytest
 
 from synthetic_database.db import get_connection
 
+from synthetic_database.simulation.run_tracking import (
+    get_last_completed_date,
+)
 
 @pytest.fixture
 def business_connection():
@@ -150,3 +153,35 @@ def test_business_app_can_complete_simulation_run(
     assert row[0] == date(2021, 3, 1)
     assert row[1] == "completed"
     assert row[2] is not None
+
+def test_get_last_completed_date_returns_latest_checkpoint(
+    business_connection,
+):
+    with business_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT create_simulation_run(%s, %s)
+            """,
+            (
+                date(2021, 4, 1),
+                date(2021, 4, 10),
+            ),
+        )
+
+        run_id = cursor.fetchone()[0]
+
+        cursor.execute(
+            """
+            SELECT update_simulation_checkpoint(%s, %s)
+            """,
+            (
+                run_id,
+                date(2021, 4, 5),
+            ),
+        )
+
+    last_completed_date = get_last_completed_date(
+        business_connection
+    )
+
+    assert last_completed_date == date(2021, 4, 5)

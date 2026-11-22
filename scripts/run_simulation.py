@@ -1,5 +1,7 @@
 """Run the synthetic business simulation."""
 
+from datetime import timedelta
+
 from synthetic_database.db import get_connection
 from synthetic_database.simulation.runner import (
     simulate_date_range,
@@ -11,6 +13,7 @@ from synthetic_database.simulation_config import (
 from synthetic_database.simulation.run_tracking import (
     complete_simulation_run,
     create_simulation_run,
+    get_last_completed_date,
 )
 
 DATABASE_USER = "business_app"
@@ -26,17 +29,35 @@ def main() -> None:
             "the business simulation"
         )
 
-    start_date = config.start_datetime.date()
+    configured_start_date = config.start_datetime.date()
     end_date = config.end_datetime.date()
 
+    conn = get_connection(DATABASE_USER)
+
+    last_completed_date = get_last_completed_date(conn)
+    
+    if last_completed_date is None:
+        start_date = configured_start_date
+    else:
+        start_date = max(
+            configured_start_date,
+            last_completed_date + timedelta(days=1),
+        )
+
+    if start_date > end_date:
+        print(
+            "Nothing to simulate. "
+            f"Business activity is already simulated "
+            f"through {last_completed_date}."
+        )
+        conn.close()
+        return
     print(
         f"Running simulation from {start_date} "
         f"to {end_date} "
         f"(scale={config.scale}, seed={config.random_seed})"
     )
 
-    conn = get_connection(DATABASE_USER)
-    
     try:
         run_id = create_simulation_run(
             conn=conn,

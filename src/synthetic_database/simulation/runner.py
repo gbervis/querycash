@@ -45,6 +45,27 @@ from synthetic_database.simulation.run_tracking import (
 
 SUNDAY = 6
 
+def get_daily_seed(
+    random_seed: int,
+    simulation_date: date,
+) -> int:
+    """Return a deterministic random seed for a simulation date."""
+
+    return (
+        random_seed * 10_000_000
+        + simulation_date.toordinal()
+    )
+
+def get_yearly_seed(
+    random_seed: int,
+    year: int,
+) -> int:
+    """Return a deterministic random seed for a simulation year."""
+
+    return (
+        random_seed * 10_000
+        + year
+    )
 
 def is_first_business_day_of_month(
     simulation_date: date,
@@ -247,8 +268,6 @@ def simulate_date_range(
             "end_date must be greater than or equal to start_date"
         )
 
-    rng = random.Random(random_seed)
-
     annual_inflation_by_year = {}
 
     results = []
@@ -262,16 +281,30 @@ def simulate_date_range(
         unit="day",
     ) as progress:
         while current_date <= end_date:
+            daily_rng = random.Random(
+                    get_daily_seed(
+                        random_seed,
+                        current_date,
+                    )
+                )
+
             if current_date.year not in annual_inflation_by_year:
+                yearly_rng = random.Random(
+                    get_yearly_seed(
+                        random_seed,
+                        current_date.year,
+                    )
+                )
+            
                 annual_inflation_by_year[current_date.year] = (
-                    get_annual_inflation(rng)
+                    get_annual_inflation(yearly_rng)
                 )
 
             result = simulate_day(
                 conn=conn,
                 simulation_date=current_date,
                 scale=scale,
-                rng=rng,
+                rng=daily_rng,
                 annual_inflation=(
                     annual_inflation_by_year[current_date.year]
                 ),

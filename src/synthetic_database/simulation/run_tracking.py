@@ -4,6 +4,20 @@ from datetime import date
 
 import psycopg
 
+def get_last_completed_date(
+    conn: psycopg.Connection,
+) -> date | None:
+    """Return the latest successfully completed simulation date."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(last_completed_date)
+            FROM simulation_runs
+            """
+        )
+
+        return cursor.fetchone()[0]
 
 def create_simulation_run(
     conn: psycopg.Connection,
