@@ -17,13 +17,11 @@
 import os
 from pathlib import Path
 
-import keyring
 import psycopg
 from dotenv import load_dotenv
 from psycopg import sql
 
-
-SERVICE_NAME = "synthetic-database"
+from synthetic_database.db import get_database_password
 
 GROUP_ROLES = [
     "synthetic_owner",
@@ -82,7 +80,6 @@ DB_HOST = os.environ["DB_HOST"]
 DB_PORT = int(os.environ["DB_PORT"])
 DB_NAME = os.environ["DB_NAME"]
 HUMAN_USER = os.environ["DB_HUMAN_USER"]
-
 
 def role_exists(connection, role_name: str) -> bool:
     with connection.cursor() as cursor:
@@ -184,25 +181,8 @@ def execute_sql_file(
 
 
 def main() -> None:
-    postgres_password = keyring.get_password(
-        SERVICE_NAME,
-        "postgres",
-    )
-
-    if postgres_password is None:
-        raise RuntimeError(
-            "PostgreSQL admin password was not found in keyring."
-        )
-
-    human_password = keyring.get_password(
-        SERVICE_NAME,
-        HUMAN_USER,
-    )
-
-    if human_password is None:
-        raise RuntimeError(
-            f"Password for '{HUMAN_USER}' was not found in keyring."
-        )
+    postgres_password = get_database_password("postgres")
+    human_password = get_database_password(HUMAN_USER)
 
     # Bootstrap PostgreSQL roles and database
     with psycopg.connect(
@@ -218,15 +198,7 @@ def main() -> None:
             create_group_role(connection, role_name)
 
         for role_name, member_of in LOGIN_ROLES.items():
-            password = keyring.get_password(
-                SERVICE_NAME,
-                role_name,
-            )
-
-            if password is None:
-                raise RuntimeError(
-                    f"Password for '{role_name}' was not found in keyring."
-                )
+            password = get_database_password(role_name)
 
             create_login_role(
                 connection,
