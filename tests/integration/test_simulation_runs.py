@@ -7,7 +7,11 @@ import pytest
 from synthetic_database.db import get_connection
 
 from synthetic_database.simulation.run_tracking import (
+    complete_simulation_run,
+    create_simulation_run,
+    fail_simulation_run,
     get_last_completed_date,
+    update_simulation_checkpoint,
 )
 
 @pytest.fixture
@@ -185,3 +189,48 @@ def test_get_last_completed_date_returns_latest_checkpoint(
     )
 
     assert last_completed_date == date(2021, 4, 5)
+
+def test_fail_simulation_run_preserves_checkpoint(
+    business_connection,
+):
+    start_date = date(2021, 5, 1)
+    target_end_date = date(2021, 5, 10)
+    completed_date = date(2021, 5, 4)
+
+    run_id = create_simulation_run(
+        conn=business_connection,
+        start_date=start_date,
+        target_end_date=target_end_date,
+    )
+
+    update_simulation_checkpoint(
+        conn=business_connection,
+        run_id=run_id,
+        completed_date=completed_date,
+    )
+
+    fail_simulation_run(
+        conn=business_connection,
+        run_id=run_id,
+    )
+
+    with business_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                status,
+                finished_at,
+                last_completed_date
+            FROM simulation_runs
+            WHERE run_id = %s
+            """,
+            (run_id,),
+        )
+
+        status, finished_at, last_completed_date = (
+            cursor.fetchone()
+        )
+
+    assert status == "failed"
+    assert finished_at is not None
+    assert last_completed_date == completed_date

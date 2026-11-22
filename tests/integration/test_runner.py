@@ -3,6 +3,9 @@
 from datetime import date, timedelta
 import random
 
+import pytest
+from unittest.mock import patch
+
 from synthetic_database.simulation.runner import (
     simulate_date_range,
     simulate_day,
@@ -245,3 +248,70 @@ def test_yearly_seed_is_deterministic():
     )
 
     assert first_seed == second_seed
+
+def test_simulation_preserves_last_checkpoint_after_failure(
+    db_connection,
+):
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(last_completed_date)
+            FROM simulation_runs
+            """
+        )
+        last_completed_date = cursor.fetchone()[0]
+    
+    start_date = last_completed_date + timedelta(days=1)
+    end_date = start_date + timedelta(days=2)
+    failure_date = end_date
+
+    run_id = create_simulation_run(
+        conn=db_connection,
+        start_date=start_date,
+        target_end_date=end_date,
+    )
+
+    db_connection.commit()
+
+    original_simulate_day = simulate_day
+
+    def failing_simulate_day(*args, **kwargs):
+        simulation_date = kwargs["simulation_date"]
+
+        if simulation_date == failure_date:
+            raise RuntimeError("Simulated failure")
+
+        return original_simulate_day(*args, **kwargs)
+
+    with patch(
+        "synthetic_database.simulation.runner.simulate_day",
+        side_effect=failing_simulate_day,
+    ):
+        with pytest.raises(
+            RuntimeError,
+            match="Simulated failure",
+        ):
+            simulate_date_range(
+                conn=db_connection,
+                start_date=start_date,
+                end_date=end_date,
+                scale="small",
+                random_seed=42,
+                run_id=run_id,
+            )
+
+    db_connection.rollback()
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT last_completed_date
+            FROM simulation_runs
+            WHERE run_id = %s
+            """,
+            (run_id,),
+        )
+
+        last_completed_date = cursor.fetchone()[0]
+
+    assert last_completed_date == failure_date - timedelta(days=1)

@@ -19,6 +19,20 @@ def get_last_completed_date(
 
         return cursor.fetchone()[0]
 
+def fail_simulation_run(
+    conn: psycopg.Connection,
+    run_id: int,
+) -> None:
+    """Mark a simulation run as failed."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT fail_simulation_run(%s)
+            """,
+            (run_id,),
+        )
+
 def create_simulation_run(
     conn: psycopg.Connection,
     start_date: date,
