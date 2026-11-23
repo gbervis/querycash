@@ -56,39 +56,67 @@ def prompt_username() -> str:
         return username
 
 
-postgres_password = getpass("PostgreSQL admin password: ")
+def generate_technical_credentials() -> dict[str, str]:
+    return {
+        username: generate_password()
+        for username in GENERATED_USERS
+    }
 
-human_username = prompt_username()
 
-human_password = prompt_password(
-    "Choose your password: ",
-    "Repeat your password: ",
-)
-
-keyring.set_password(
-    SERVICE_NAME,
-    "postgres",
-    postgres_password,
-)
-
-keyring.set_password(
-    SERVICE_NAME,
-    human_username,
-    human_password,
-)
-
-for username in GENERATED_USERS:
+def store_keyring_credentials(
+    postgres_password: str,
+    human_username: str,
+    human_password: str,
+    technical_credentials: dict[str, str],
+) -> None:
     keyring.set_password(
         SERVICE_NAME,
-        username,
-        generate_password(),
+        "postgres",
+        postgres_password,
     )
 
-set_key(
-    ENV_FILE,
-    "DB_HUMAN_USER",
-    human_username,
-    quote_mode="never"
-)
+    keyring.set_password(
+        SERVICE_NAME,
+        human_username,
+        human_password,
+    )
 
-print("Credentials stored successfully.")
+    for username, password in technical_credentials.items():
+        keyring.set_password(
+            SERVICE_NAME,
+            username,
+            password,
+        )
+
+
+def main() -> None:
+    postgres_password = getpass("PostgreSQL admin password: ")
+
+    human_username = prompt_username()
+
+    human_password = prompt_password(
+        "Choose your password: ",
+        "Repeat your password: ",
+    )
+
+    technical_credentials = generate_technical_credentials()
+
+    store_keyring_credentials(
+        postgres_password,
+        human_username,
+        human_password,
+        technical_credentials,
+    )
+
+    set_key(
+        ENV_FILE,
+        "DB_HUMAN_USER",
+        human_username,
+        quote_mode="never",
+    )
+
+    print("Credentials stored successfully.")
+
+
+if __name__ == "__main__":
+    main()
