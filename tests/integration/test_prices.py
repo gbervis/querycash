@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 import random
 
@@ -193,18 +193,12 @@ def test_previous_supplier_cost_can_be_retrieved(
             """
             SELECT
                 product_id,
+                supplier_id,
+                unit_cost,
                 valid_from
             FROM product_suppliers
             WHERE valid_to IS NULL
-              AND EXISTS (
-                  SELECT 1
-                  FROM product_suppliers AS previous
-                  WHERE previous.product_id =
-                        product_suppliers.product_id
-                    AND previous.valid_from <
-                        product_suppliers.valid_from
-              )
-            ORDER BY product_id
+            ORDER BY product_id, supplier_id
             LIMIT 1
             """
         )
@@ -213,16 +207,41 @@ def test_previous_supplier_cost_can_be_retrieved(
 
     assert row is not None
 
-    product_id, current_cost_valid_from = row
+    (
+        product_id,
+        supplier_id,
+        original_cost,
+        original_valid_from,
+    ) = row
+
+    new_valid_from = original_valid_from + timedelta(days=1)
+    new_cost = original_cost + Decimal("0.01")
+
+    with db_connection.cursor() as cur:
+        cur.execute(
+            """
+            SELECT change_supplier_cost(
+                %s,
+                %s,
+                %s,
+                %s
+            )
+            """,
+            (
+                product_id,
+                supplier_id,
+                new_cost,
+                new_valid_from,
+            ),
+        )
 
     previous_cost = get_previous_supplier_cost(
         db_connection,
         product_id,
-        current_cost_valid_from,
+        new_valid_from,
     )
 
-    assert previous_cost is not None
-    assert previous_cost > 0
+    assert previous_cost == original_cost
 
 def test_simulate_product_price_changes(
     db_connection,
