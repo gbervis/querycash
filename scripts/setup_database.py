@@ -182,7 +182,10 @@ def execute_sql_file(
 
 def main() -> None:
     postgres_password = get_database_password("postgres")
-    human_password = get_database_password(HUMAN_USER)
+    human_password = os.getenv("DB_HUMAN_PASSWORD")
+    
+    if human_password is None:
+        human_password = get_database_password(HUMAN_USER)
 
     # Bootstrap PostgreSQL roles and database
     with psycopg.connect(

@@ -1,14 +1,21 @@
+import os
 from pathlib import Path
-from synthetic_database.initialization import InitializationContext
 
 import pandas as pd
 import psycopg
 
+from synthetic_database.initialization import InitializationContext
 from synthetic_database.simulation_config import SimulationConfig
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-BIGBASKET_PATH = PROJECT_ROOT / "data" / "raw" / "BigBasket.csv"
+
+BIGBASKET_PATH = Path(
+    os.getenv(
+        "QUERYCASH_BIGBASKET_FILE",
+        PROJECT_ROOT / "data" / "raw" / "BigBasket.csv",
+    )
+)
 
 
 def load_brands(
