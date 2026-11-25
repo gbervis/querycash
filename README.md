@@ -169,6 +169,132 @@ synthetic-database/
 
 ---
 
+## Getting Started
+
+QueryCash can run as a self-contained Docker environment. PostgreSQL, database roles, source data, initial business state, and simulated activity are created automatically.
+
+### Requirements
+
+You only need:
+
+- Git
+- Docker Desktop (Windows/macOS) or Docker Engine with Docker Compose (Linux)
+
+A local PostgreSQL or Python installation is not required when running QueryCash with Docker.
+
+### 1. Clone the repository
+
+```bash
+git clone <repository-url>
+cd synthetic-database
+```
+
+### 2. Configure the environment
+
+Create your local `.env` file from the provided example:
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Then edit `.env` and choose:
+
+- a PostgreSQL administrator password;
+- a username and password for your human database user;
+- the host port used to expose PostgreSQL.
+
+Technical database credentials used by QueryCash are generated automatically and persisted by Docker. They do not need to be configured manually.
+
+### 3. Configure the simulation
+
+Simulation settings are defined in:
+
+```text
+config/simulation.yaml
+```
+
+For example:
+
+```yaml
+simulation:
+  start_datetime: 2021-01-03T00:00:00
+  end_datetime: 2021-01-20T23:59:59
+  scale: small
+  random_seed: 42
+```
+
+The date range determines how much business history is generated. The random seed makes the simulation reproducible.
+
+### 4. Start QueryCash
+
+Build and start the environment:
+
+```bash
+docker compose up --build -d
+```
+
+On the first run, QueryCash automatically:
+
+1. starts PostgreSQL;
+2. generates technical database credentials;
+3. creates database roles, permissions, schema, and functions;
+4. downloads the required product dataset;
+5. generates the initial business state;
+6. simulates business activity through the configured end date.
+
+Depending on the configured simulation period and scale, the initial run may take some time.
+
+You can follow the startup process with:
+
+```bash
+docker compose logs -f
+```
+
+### 5. Persistent state
+
+QueryCash uses Docker volumes to preserve the PostgreSQL database, generated technical credentials, and downloaded source data.
+
+Stopping the environment does not delete the business:
+
+```bash
+docker compose down
+```
+
+Starting it again preserves the existing database and resumes simulation from the last completed date when additional activity is required:
+
+```bash
+docker compose up -d
+```
+
+### 6. Run the integration tests
+
+Integration tests run in their own Docker profile and use the same PostgreSQL environment and generated technical credentials:
+
+```bash
+docker compose --profile test run --rm test
+```
+
+The test environment is opt-in and is not executed during a normal `docker compose up`.
+
+### Resetting QueryCash
+
+To completely recreate the environment from scratch:
+
+```bash
+docker compose down -v
+docker compose up --build -d
+```
+
+> **Warning:** `docker compose down -v` permanently removes the Docker volumes used by QueryCash, including the PostgreSQL database and its simulated business history.
+
+---
+
 ## Designed as a Data Engineering Playground
 
 QueryCash is intentionally built incrementally.
@@ -210,11 +336,9 @@ They are documented in:
 
 ## 🚧 Project Status
 
-**QueryCash currently provides a functional relational database and business lifecycle simulator.**
+**QueryCash currently provides a reproducible PostgreSQL environment, relational database, and persistent business lifecycle simulator.**
 
 The project is under active development and is being expanded progressively as a Data Engineering learning environment.
-
-Installation and deployment instructions will be added once the environment is packaged for reproducible deployment.
 
 ---
 
