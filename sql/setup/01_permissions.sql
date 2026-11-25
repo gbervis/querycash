@@ -79,3 +79,20 @@ ALTER DEFAULT PRIVILEGES FOR ROLE synthetic_owner
 IN SCHEMA public
 GRANT SELECT ON TABLES
 TO synthetic_business;
+
+-- ============================================================
+-- Auditor permissions
+-- ============================================================
+
+GRANT SELECT
+ON ALL TABLES IN SCHEMA public
+TO auditor;
+
+
+-- Apply the same permissions to future objects created
+-- by synthetic_owner.
+
+ALTER DEFAULT PRIVILEGES FOR ROLE synthetic_owner
+IN SCHEMA public
+GRANT SELECT ON TABLES
+TO auditor;

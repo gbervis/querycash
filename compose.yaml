@@ -1,0 +1,156 @@
+services:
+  db:
+    image: postgres:18
+    container_name: querycash-db
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+
+    ports:
+      - "${POSTGRES_PORT}:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  credentials:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    environment:
+      QUERYCASH_CREDENTIALS_DIR: /run/querycash
+
+    volumes:
+      - credentials_data:/run/querycash
+
+  bootstrap:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: querycash
+      DB_HUMAN_USER: ${DB_HUMAN_USER}
+      DB_HUMAN_PASSWORD: ${DB_HUMAN_PASSWORD}
+      DB_PASSWORD_POSTGRES: ${POSTGRES_PASSWORD}
+      QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
+
+    volumes:
+      - credentials_data:/run/querycash
+
+    depends_on:
+      db:
+        condition: service_healthy
+      credentials:
+        condition: service_completed_successfully
+
+    command:
+      - python
+      - scripts/setup_database.py
+
+  download-data:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    volumes:
+      - raw_data:/app/data
+
+    command:
+      - python
+      - scripts/download_data.py
+
+  initialize:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: querycash
+      QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
+      QUERYCASH_CONFIG_FILE: /app/config/simulation.yaml
+      QUERYCASH_BIGBASKET_FILE: /app/data/raw/BigBasket.csv
+
+    volumes:
+      - credentials_data:/run/querycash
+      - raw_data:/app/data
+
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      download-data:
+        condition: service_completed_successfully
+
+    command:
+      - python
+      - scripts/initialize_data.py
+
+  simulation:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: querycash
+      QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
+      QUERYCASH_CONFIG_FILE: /app/config/simulation.yaml
+
+    volumes:
+      - credentials_data:/run/querycash
+
+    depends_on:
+      initialize:
+        condition: service_completed_successfully
+
+    command:
+      - python
+      - scripts/run_simulation.py
+
+  test:
+    profiles:
+      - test
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        INSTALL_DEV: "true"
+
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: querycash
+      QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
+      QUERYCASH_CONFIG_FILE: /app/config/simulation.yaml
+
+    volumes:
+      - credentials_data:/run/querycash
+
+    depends_on:
+      simulation:
+        condition: service_completed_successfully
+
+    command:
+      - pytest
+      - -v
+
+volumes:
+  postgres_data:
+  credentials_data:
+  raw_data:

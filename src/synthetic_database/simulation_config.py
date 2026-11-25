@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -6,7 +7,13 @@ import yaml
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "simulation.yaml"
+
+DEFAULT_CONFIG_PATH = Path(
+    os.getenv(
+        "QUERYCASH_CONFIG_FILE",
+        PROJECT_ROOT / "config" / "simulation.yaml",
+    )
+)
 
 VALID_SCALES = {"small", "medium", "large"}
 

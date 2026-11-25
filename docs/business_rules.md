@@ -126,6 +126,6 @@
 - `business_app` executes operational business activity.
 - `synthetic_web` provides customer-facing permissions.
 - `customer_web` handles customer registration and loyalty operations.
-- `synthetic_auditor` provides read-only business and auditing access.
-- The human database user inherits from `synthetic_auditor`.
+- `auditor` provides read-only business and auditing access.
+- The human database user inherits from `auditor`.
 - Operational employees are business identities identified by `employee_id`, not PostgreSQL users.
