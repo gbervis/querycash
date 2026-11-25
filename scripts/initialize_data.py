@@ -35,8 +35,47 @@ from synthetic_database.generators.inventory import (
     load_initial_inventory,
 )
 
+def get_initialization_state() -> str:
+    with get_connection("admin01") as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    EXISTS (SELECT 1 FROM brands),
+                    EXISTS (SELECT 1 FROM inventory)
+                """
+            )
+            has_brands, has_inventory = cur.fetchone()
+
+    if not has_brands and not has_inventory:
+        return "empty"
+
+    if has_brands and has_inventory:
+        return "initialized"
+
+    return "partial"
+
 def main() -> None:
     config = load_simulation_config()
+
+    print(f"Simulation start: {config.start_datetime}")
+
+    state = get_initialization_state()
+
+    if state == "initialized":
+        print(
+            "Database data is already initialized. "
+            "Existing data was preserved."
+        )
+        return
+
+    if state == "partial":
+        raise RuntimeError(
+            "Database contains a partial initialization. "
+            "Recreate the database before continuing."
+        )
+
+    print("Initializing database data...")
 
     admin01_context = InitializationContext.create(
         start_datetime=config.start_datetime,
@@ -67,9 +106,6 @@ def main() -> None:
         start_datetime=config.start_datetime,
         random_seed=config.random_seed + 5,
     )
-
-    print(f"Simulation start: {config.start_datetime}")
-    print("Initializing database data...")
 
     with get_connection("admin01") as conn:
         brand_ids = load_brands(
