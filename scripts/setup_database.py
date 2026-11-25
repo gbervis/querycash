@@ -28,8 +28,8 @@ GROUP_ROLES = [
     "synthetic_admin",
     "synthetic_business",
     "synthetic_web",
-    "synthetic_auditor",
     "synthetic_test",
+    "auditor",
 ]
 
 LOGIN_ROLES = {
@@ -214,7 +214,7 @@ def main() -> None:
             connection,
             HUMAN_USER,
             human_password,
-            "synthetic_auditor",
+            "auditor",
         )
 
         database_created = create_database(connection, DB_NAME)
