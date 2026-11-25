@@ -229,7 +229,9 @@ simulation:
   random_seed: 42
 ```
 
-The date range determines how much business history is generated. The random seed makes the simulation reproducible.
+Both `start_datetime` and `end_datetime` are inclusive. QueryCash is designed to simulate business activity from January 3, 2021 onward. The simulation may start on any later date, but dates before January 3, 2021 are outside the supported simulation period and correct behavior is not guaranteed. Once a persistent business has been initialized, `start_datetime` should be treated as the beginning of its timeline; to extend an existing simulation, move `end_datetime` forward rather than changing the start date. 
+
+The random seed makes the simulation reproducible.
 
 ### 4. Start QueryCash
 
