@@ -185,7 +185,7 @@ A local PostgreSQL or Python installation is not required when running QueryCash
 ### 1. Clone the repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/gbervis/querycash.git
 cd synthetic-database
 ```
 
