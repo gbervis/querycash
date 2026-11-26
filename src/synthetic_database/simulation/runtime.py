@@ -49,7 +49,7 @@ def run_simulation() -> None:
     last_completed_date = get_last_completed_date(conn)
     
     if last_completed_date is None:
-        start_date = configured_start_date
+        start_date = configured_start_date + timedelta(days=1)
     else:
         start_date = max(
             configured_start_date,

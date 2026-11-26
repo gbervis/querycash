@@ -15,6 +15,8 @@ DEFAULT_CONFIG_PATH = Path(
     )
 )
 
+MIN_SIMULATION_DATETIME = datetime(2001, 3, 17)
+
 VALID_SCALES = {"small", "medium", "large"}
 
 
@@ -39,7 +41,7 @@ def load_simulation_config(
     scale = simulation.get("scale", "medium")
     random_seed = simulation.get("random_seed", 42)
 
-    # If it is None, setted to 5 years ago
+    # If it is None, default to the first Monday 5 years ago.
     if start_datetime is None:
         current_year = datetime.now().year
         start_year = current_year - 5
@@ -52,6 +54,12 @@ def load_simulation_config(
     
         while start_datetime.weekday() != 0:
             start_datetime += timedelta(days=1)
+
+    if start_datetime < MIN_SIMULATION_DATETIME:
+        raise ValueError(
+            "start_datetime cannot be earlier than "
+            "2001-03-17T00:00:00"
+        )
 
     if isinstance(start_datetime, str):
         start_datetime = datetime.fromisoformat(start_datetime)

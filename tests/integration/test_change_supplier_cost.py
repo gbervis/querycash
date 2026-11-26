@@ -182,9 +182,28 @@ def test_purchase_orders_use_historical_supplier_cost(
     db_connection,
     next_simulation_month,
 ):
-    product_id, supplier_id, old_cost, _ = (
-        get_active_product_supplier(db_connection)
-    )
+    with db_connection.cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                ps.product_id,
+                ps.supplier_id,
+                ps.unit_cost,
+                i.store_id
+            FROM product_suppliers AS ps
+            JOIN inventory AS i
+                ON i.product_id = ps.product_id
+            WHERE ps.valid_to IS NULL
+            ORDER BY ps.product_id, i.store_id
+            LIMIT 1
+            """
+        )
+    
+        row = cur.fetchone()
+    
+    assert row is not None
+    
+    product_id, supplier_id, old_cost, store_id = row
 
     new_cost = old_cost + Decimal("1.00")
 
@@ -193,19 +212,6 @@ def test_purchase_orders_use_historical_supplier_cost(
     second_order_date = next_simulation_month + timedelta(days=2)
 
     with db_connection.cursor() as cur:
-        cur.execute(
-            """
-            SELECT store_id
-            FROM inventory
-            WHERE product_id = %s
-            ORDER BY store_id
-            LIMIT 1
-            """,
-            (product_id,),
-        )
-
-        store_id = cur.fetchone()[0]
-
         cur.execute(
             """
             SELECT create_purchase_order(
