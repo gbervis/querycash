@@ -66,3 +66,10 @@ def simulation_end_datetime() -> datetime:
         second=0,
         microsecond=0,
     )
+
+@pytest.fixture
+def simulation_start_datetime() -> datetime:
+    """Return the configured simulation start datetime."""
+    config = load_simulation_config()
+
+    return config.start_datetime

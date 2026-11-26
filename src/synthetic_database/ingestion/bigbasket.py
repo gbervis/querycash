@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import os
 from pathlib import Path
 
@@ -192,6 +194,7 @@ def load_products(
 def load_product_prices(
     conn: psycopg.Connection,
     context: InitializationContext,
+    simulation_start: datetime,
     product_ids: dict[str, int],
 ) -> int:
     df = pd.read_csv(
@@ -213,7 +216,7 @@ def load_product_prices(
 
         for row in df.itertuples(index=False):
             created_at = context.advance()
-
+            
             cur.execute(
                 """
                 INSERT INTO product_prices (
@@ -229,7 +232,7 @@ def load_product_prices(
                 (
                     product_ids[row.bigbasket_product_id],
                     row.Price,
-                    created_at,
+                    simulation_start,
                     None,
                     created_at,
                     created_by,

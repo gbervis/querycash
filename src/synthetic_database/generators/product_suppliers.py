@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import psycopg
 
 from synthetic_database.initialization import InitializationContext
@@ -95,6 +97,7 @@ def generate_supplier_product_code(
 def load_initial_product_suppliers(
     conn: psycopg.Connection,
     context: InitializationContext,
+    simulation_start: datetime,
     supplier_ids: dict[str, int],
 ) -> int:
     """
@@ -204,7 +207,7 @@ def load_initial_product_suppliers(
                 2,
             )
 
-            valid_from = context.advance()
+            valid_from = simulation_start
             created_at = context.advance()
 
             cur.execute(

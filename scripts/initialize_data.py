@@ -132,6 +132,7 @@ def main() -> None:
         product_price_count = load_product_prices(
             conn,
             admin02_context,
+            config.start_datetime,
             product_ids,
         )
         print(f"Loaded {product_price_count:,} product prices.")
@@ -172,6 +173,7 @@ def main() -> None:
         product_supplier_count = load_initial_product_suppliers(
             conn,
             product_supplier_context,
+            config.start_datetime,
             supplier_ids,
         )
     print(
