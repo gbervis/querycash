@@ -43,6 +43,8 @@ MAX_ITEM_QUANTITY = 4
 STORE_OPEN_HOUR = 8
 STORE_CLOSE_HOUR = 22
 
+CONTINUOUS_MIN_SALES_PER_HOUR = 30.0
+
 PAYDAY_MULTIPLIER = 1.15
 PAYDAYS = {15, 30}
 
@@ -59,6 +61,7 @@ WEEKDAY_SALES_MULTIPLIERS = {
     3: 1.00,  # Thursday
     4: 1.15,  # Friday
     5: 1.30,  # Saturday
+    6: 0.00,  # Sunday
 }
 
 MONTHLY_SALES_MULTIPLIERS = {
@@ -448,6 +451,92 @@ def get_sales_demand_multiplier(
         * payday_multiplier
     )
 
+def get_live_sales_rate(
+    simulation_datetime: datetime,
+    store_format: str,
+    scale: str = "medium",
+    live_profile: str = "realistic",
+) -> float:
+    """Return the expected live sales rate per hour for a store."""
+
+    if store_format not in DAILY_SALES_BY_FORMAT:
+        raise ValueError(
+            f"Unsupported store format: {store_format}"
+        )
+
+    if scale not in SCALE_MULTIPLIERS:
+        raise ValueError(
+            f"Unsupported simulation scale: {scale}"
+        )
+
+    if live_profile not in {"realistic", "continuous"}:
+        raise ValueError(
+            f"Unsupported live profile: {live_profile}"
+        )
+
+    weekday = simulation_datetime.weekday()
+    hour = simulation_datetime.hour
+
+    if weekday == 6 and live_profile == "realistic":
+        return 0.0
+
+    weights = (
+        SATURDAY_HOUR_WEIGHTS
+        if weekday == 5
+        else WEEKDAY_HOUR_WEIGHTS
+    )
+
+    total_hour_weight = sum(weights.values())
+
+    hour_weight = weights.get(hour, 0)
+
+    if hour_weight == 0:
+        if live_profile == "realistic":
+            return 0.0
+
+        hour_weight = 1
+
+    if weekday == 6:
+        weekday_multiplier = 1.0
+    else:
+        weekday_multiplier = WEEKDAY_SALES_MULTIPLIERS[weekday]
+
+    monthly_multiplier = MONTHLY_SALES_MULTIPLIERS[
+        simulation_datetime.month
+    ]
+
+    payday_multiplier = (
+        PAYDAY_MULTIPLIER
+        if simulation_datetime.day in PAYDAYS
+        else 1.0
+    )
+
+    demand_multiplier = (
+        weekday_multiplier
+        * monthly_multiplier
+        * payday_multiplier
+    )
+
+    expected_daily_sales = (
+        DAILY_SALES_BY_FORMAT[store_format]
+        * SCALE_MULTIPLIERS[scale]
+        * demand_multiplier
+    )
+
+    sales_rate = (
+        expected_daily_sales
+        * hour_weight
+        / total_hour_weight
+    )
+    
+    if live_profile == "continuous":
+        return max(
+            sales_rate,
+            CONTINUOUS_MIN_SALES_PER_HOUR,
+        )
+    
+    return sales_rate
+    
 def simulate_sales_day(
     conn: psycopg.Connection,
     simulation_date: datetime,
