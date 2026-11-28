@@ -1,6 +1,6 @@
 """Simulation run tracking operations."""
 
-from datetime import date
+from datetime import date, datetime
 
 import psycopg
 
@@ -31,6 +31,40 @@ def fail_simulation_run(
             SELECT fail_simulation_run(%s)
             """,
             (run_id,),
+        )
+
+def get_last_partial_datetime(
+    conn: psycopg.Connection,
+) -> datetime | None:
+    """Return the latest partial simulation checkpoint."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(last_partial_datetime)
+            FROM simulation_runs
+            """
+        )
+
+        return cursor.fetchone()[0]
+
+
+def update_partial_simulation_checkpoint(
+    conn: psycopg.Connection,
+    run_id: int,
+    completed_datetime: datetime,
+) -> None:
+    """Record the latest partially simulated datetime."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT update_partial_simulation_checkpoint(
+                %s::bigint,
+                %s::timestamp
+            )
+            """,
+            (run_id, completed_datetime),
         )
 
 def create_simulation_run(

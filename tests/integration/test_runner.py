@@ -9,7 +9,7 @@ from unittest.mock import patch
 from synthetic_database.simulation.runner import (
     get_daily_seed,
     get_yearly_seed,
-    has_event_time_passed,
+    is_event_within_window,
     is_first_business_day_of_month,
     simulate_day,
     simulate_date_range,
@@ -322,26 +322,38 @@ def test_simulation_preserves_last_checkpoint_after_failure(
 
     assert last_completed_date == failure_date - timedelta(days=1)
 
-def test_has_event_time_passed_for_partial_day():
+def test_is_event_within_partial_day_window():
     simulation_date = date(2021, 2, 1)
+    from_datetime = datetime(2021, 2, 1, 7, 30)
     until_datetime = datetime(2021, 2, 1, 8, 30)
 
-    assert has_event_time_passed(
+    assert is_event_within_window(
         simulation_date,
         time(hour=8),
+        from_datetime,
         until_datetime,
     )
 
-    assert not has_event_time_passed(
+    assert not is_event_within_window(
+        simulation_date,
+        time(hour=7),
+        from_datetime,
+        until_datetime,
+    )
+
+    assert not is_event_within_window(
         simulation_date,
         time(hour=9),
+        from_datetime,
         until_datetime,
     )
 
-def test_has_event_time_passed_for_full_day():
-    assert has_event_time_passed(
+
+def test_is_event_within_window_for_full_day():
+    assert is_event_within_window(
         date(2021, 2, 1),
         time(hour=23),
+        None,
         None,
     )
 
@@ -398,3 +410,14 @@ def test_simulate_day_respects_partial_day_cutoff(
     assert result["employee_replacement_hires"] == 0
     assert result["employee_promotions"] == 0
     assert result["employee_growth_hires"] == 0
+
+def test_is_event_within_window_excludes_from_datetime():
+    simulation_date = date(2021, 2, 1)
+    checkpoint = datetime(2021, 2, 1, 8, 0)
+
+    assert not is_event_within_window(
+        simulation_date,
+        time(hour=8),
+        checkpoint,
+        None,
+    )

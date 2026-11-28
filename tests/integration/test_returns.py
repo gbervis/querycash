@@ -228,3 +228,65 @@ def test_simulate_returns_day_before_return_window_creates_no_returns(
     )
 
     assert return_count == 0
+
+def test_simulate_returns_day_respects_datetime_window(
+    db_connection,
+):
+    """Returns should only be created inside the requested time window."""
+
+    rng = AlwaysReturnRandom(42)
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(sale_datetime)::date
+            FROM sales;
+            """
+        )
+        return_date = cursor.fetchone()[0]
+
+        cursor.execute(
+            """
+            SELECT COALESCE(MAX(return_id), 0)
+            FROM returns;
+            """
+        )
+        previous_max_return_id = cursor.fetchone()[0]
+
+    from_datetime = datetime.combine(
+        return_date,
+        time(hour=12),
+    )
+
+    until_datetime = datetime.combine(
+        return_date,
+        time(hour=18),
+    )
+
+    simulate_returns_day(
+        conn=db_connection,
+        return_date=return_date,
+        rng=rng,
+        from_datetime=from_datetime,
+        until_datetime=until_datetime,
+    )
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                MIN(return_datetime),
+                MAX(return_datetime)
+            FROM returns
+            WHERE return_id > %s;
+            """,
+            (previous_max_return_id,),
+        )
+
+        earliest_return, latest_return = cursor.fetchone()
+
+    if earliest_return is not None:
+        assert earliest_return > from_datetime
+
+    if latest_return is not None:
+        assert latest_return <= until_datetime

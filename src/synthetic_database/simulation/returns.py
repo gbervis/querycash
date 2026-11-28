@@ -69,8 +69,10 @@ def simulate_returns_day(
     conn: psycopg.Connection,
     return_date: date,
     rng: random.Random,
+    from_datetime: datetime | None = None,
     until_datetime: datetime | None = None,
 ) -> int:
+    """Simulate customer returns for one business day."""
     """Simulate customer returns for one business day."""
 
     candidates = find_return_candidates(
@@ -184,6 +186,12 @@ def simulate_returns_day(
                 second=rng.randint(0, 59),
             ),
         )
+        
+        if (
+            from_datetime is not None
+            and return_datetime <= from_datetime
+        ):
+            continue
         
         if (
             until_datetime is not None

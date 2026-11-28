@@ -440,3 +440,10 @@ CHECK (
     last_completed_date IS NULL
     OR last_completed_date BETWEEN start_date AND target_end_date
 );
+
+ALTER TABLE simulation_runs
+ADD CONSTRAINT chk_simulation_runs_last_partial
+CHECK (
+    last_partial_datetime IS NULL
+    OR last_partial_datetime::date BETWEEN start_date AND target_end_date
+);

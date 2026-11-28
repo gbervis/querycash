@@ -169,6 +169,12 @@ def test_historical_live_with_past_end_skips_partial_day(
 
 
 @patch(
+    "synthetic_database.simulation.runtime.update_partial_simulation_checkpoint"
+)
+@patch(
+    "synthetic_database.simulation.runtime.get_last_partial_datetime"
+)
+@patch(
     "synthetic_database.simulation.runtime.get_annual_inflation"
 )
 @patch(
@@ -209,10 +215,12 @@ def test_historical_live_simulates_today_as_partial_day(
     mock_simulate_day,
     mock_run_live_sales,
     mock_get_annual_inflation,
+    mock_last_partial,
+    mock_update_partial,
 ):
     """
     Historical-live should simulate complete days through yesterday,
-    then simulate today only through the current wall-clock time.
+    then simulate today through the current wall-clock time.
     """
 
     conn = MagicMock()
@@ -229,7 +237,11 @@ def test_historical_live_simulates_today_as_partial_day(
 
     mock_fail_abandoned.return_value = 0
     mock_last_completed.return_value = None
-    mock_create_run.return_value = 3
+    mock_last_partial.return_value = None
+
+    # Historical run followed by partial-day run.
+    mock_create_run.side_effect = [3, 4]
+
     mock_simulate_date_range.return_value = []
     mock_get_annual_inflation.return_value = 0.02
 
@@ -261,10 +273,29 @@ def test_historical_live_simulates_today_as_partial_day(
     partial_kwargs = mock_simulate_day.call_args.kwargs
 
     assert partial_kwargs["simulation_date"] == before_run.date()
+    assert partial_kwargs["from_datetime"] is None
 
     partial_cutoff = partial_kwargs["until_datetime"]
 
     assert before_run <= partial_cutoff <= after_run
+
+    mock_update_partial.assert_called_once_with(
+        conn=conn,
+        run_id=4,
+        completed_datetime=partial_cutoff,
+    )
+
+    assert mock_complete_run.call_count == 2
+
+    mock_complete_run.assert_any_call(
+        conn=conn,
+        run_id=3,
+    )
+
+    mock_complete_run.assert_any_call(
+        conn=conn,
+        run_id=4,
+    )
 
     mock_run_live_sales.assert_called_once_with(
         conn=conn,
@@ -276,6 +307,12 @@ def test_historical_live_simulates_today_as_partial_day(
     conn.close.assert_called_once()
 
 
+@patch(
+    "synthetic_database.simulation.runtime.update_partial_simulation_checkpoint"
+)
+@patch(
+    "synthetic_database.simulation.runtime.get_last_partial_datetime"
+)
 @patch(
     "synthetic_database.simulation.runtime.get_annual_inflation"
 )
@@ -317,6 +354,8 @@ def test_partial_day_is_not_included_in_historical_checkpoint_range(
     mock_simulate_day,
     mock_run_live_sales,
     mock_get_annual_inflation,
+    mock_last_partial,
+    mock_update_partial,
 ):
     """
     The current partial day must not be passed to simulate_date_range,
@@ -336,7 +375,10 @@ def test_partial_day_is_not_included_in_historical_checkpoint_range(
 
     mock_fail_abandoned.return_value = 0
     mock_last_completed.return_value = None
-    mock_create_run.return_value = 4
+    mock_last_partial.return_value = None
+
+    mock_create_run.side_effect = [4, 5]
+
     mock_simulate_date_range.return_value = []
     mock_get_annual_inflation.return_value = 0.02
 
@@ -360,7 +402,129 @@ def test_partial_day_is_not_included_in_historical_checkpoint_range(
     assert partial_kwargs["simulation_date"] == now.date()
     assert partial_kwargs["until_datetime"].date() == now.date()
 
-    mock_complete_run.assert_called_once()
+    mock_update_partial.assert_called_once()
+
+    assert mock_complete_run.call_count == 2
+
+    mock_run_live_sales.assert_called_once()
+
+    conn.close.assert_called_once()
+
+
+@patch(
+    "synthetic_database.simulation.runtime.update_partial_simulation_checkpoint"
+)
+@patch(
+    "synthetic_database.simulation.runtime.get_last_partial_datetime"
+)
+@patch(
+    "synthetic_database.simulation.runtime.get_annual_inflation"
+)
+@patch(
+    "synthetic_database.simulation.runtime.run_live_sales"
+)
+@patch(
+    "synthetic_database.simulation.runtime.simulate_day"
+)
+@patch(
+    "synthetic_database.simulation.runtime.get_connection"
+)
+@patch(
+    "synthetic_database.simulation.runtime.load_simulation_config"
+)
+@patch(
+    "synthetic_database.simulation.runtime.get_last_completed_date"
+)
+@patch(
+    "synthetic_database.simulation.runtime.fail_abandoned_simulation_runs"
+)
+@patch(
+    "synthetic_database.simulation.runtime.create_simulation_run"
+)
+@patch(
+    "synthetic_database.simulation.runtime.simulate_date_range"
+)
+@patch(
+    "synthetic_database.simulation.runtime.complete_simulation_run"
+)
+def test_historical_live_resumes_after_partial_checkpoint(
+    mock_complete_run,
+    mock_simulate_date_range,
+    mock_create_run,
+    mock_fail_abandoned,
+    mock_last_completed,
+    mock_load_config,
+    mock_get_connection,
+    mock_simulate_day,
+    mock_run_live_sales,
+    mock_get_annual_inflation,
+    mock_last_partial,
+    mock_update_partial,
+):
+    """Historical-live should resume after the latest partial checkpoint."""
+
+    conn = MagicMock()
+    mock_get_connection.return_value = conn
+
+    now = datetime.now()
+
+    checkpoint = now.replace(
+        hour=max(0, now.hour - 1),
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+
+    mock_load_config.return_value = make_config(
+        mode="historical_live",
+        start_datetime=now - timedelta(days=5),
+        end_datetime=None,
+    )
+
+    mock_fail_abandoned.return_value = 0
+
+    # Complete historical days are already populated through yesterday.
+    mock_last_completed.return_value = (
+        now.date() - timedelta(days=1)
+    )
+
+    mock_last_partial.return_value = checkpoint
+    mock_create_run.return_value = 10
+    mock_get_annual_inflation.return_value = 0.02
+
+    mock_simulate_day.return_value = {
+        "sales": 3,
+        "purchase_orders": 0,
+        "goods_receipts": 0,
+        "returns": 0,
+    }
+
+    run_simulation()
+
+    # No complete historical day remains to simulate.
+    mock_simulate_date_range.assert_not_called()
+
+    mock_simulate_day.assert_called_once()
+
+    partial_kwargs = mock_simulate_day.call_args.kwargs
+
+    assert partial_kwargs["simulation_date"] == now.date()
+    assert partial_kwargs["from_datetime"] == checkpoint
+
+    partial_cutoff = partial_kwargs["until_datetime"]
+
+    assert partial_cutoff >= checkpoint
+
+    mock_update_partial.assert_called_once_with(
+        conn=conn,
+        run_id=10,
+        completed_datetime=partial_cutoff,
+    )
+
+    mock_complete_run.assert_called_once_with(
+        conn=conn,
+        run_id=10,
+    )
 
     mock_run_live_sales.assert_called_once()
 

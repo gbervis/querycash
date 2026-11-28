@@ -284,5 +284,6 @@ CREATE TABLE simulation_runs (
     start_date date NOT NULL,
     target_end_date date NOT NULL,
     last_completed_date date,
+    last_partial_datetime timestamp,
     status varchar(20) NOT NULL
 );

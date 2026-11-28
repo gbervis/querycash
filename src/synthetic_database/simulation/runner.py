@@ -81,22 +81,32 @@ def is_first_business_day_of_month(
 
     return simulation_date == first_day
 
-def has_event_time_passed(
+def is_event_within_window(
     simulation_date: date,
     event_time: time,
-    until_datetime: datetime | None,
+    from_datetime: datetime | None = None,
+    until_datetime: datetime | None = None,
 ) -> bool:
-    """Return whether a scheduled event should run."""
-
-    if until_datetime is None:
-        return True
+    """Return whether a scheduled event falls inside the simulation window."""
 
     event_datetime = datetime.combine(
         simulation_date,
         event_time,
     )
 
-    return event_datetime <= until_datetime
+    if (
+        from_datetime is not None
+        and event_datetime <= from_datetime
+    ):
+        return False
+
+    if (
+        until_datetime is not None
+        and event_datetime > until_datetime
+    ):
+        return False
+
+    return True
 
 def simulate_day(
     conn: psycopg.Connection,
@@ -104,6 +114,7 @@ def simulate_day(
     scale: str,
     rng: random.Random,
     annual_inflation: float,
+    from_datetime: datetime | None = None,
     until_datetime: datetime | None = None,
 ) -> dict:
     if simulation_date.weekday() == SUNDAY:
@@ -145,9 +156,10 @@ def simulate_day(
     employee_growth_hires = 0
 
     if is_first_business_day_of_month(simulation_date):
-        if has_event_time_passed(
+        if is_event_within_window(
             simulation_date,
             time.min,
+            from_datetime,
             until_datetime,
         ):
             supplier_cost_changes = simulate_supplier_cost_changes(
@@ -160,9 +172,10 @@ def simulate_day(
                 rng=rng,
             )
     
-        if has_event_time_passed(
+        if is_event_within_window(
             simulation_date,
             time(hour=7),
+            from_datetime,
             until_datetime,
         ):
             product_price_changes = simulate_product_price_changes(
@@ -174,9 +187,10 @@ def simulate_day(
                 rng=rng,
             )
     
-        if has_event_time_passed(
+        if is_event_within_window(
             simulation_date,
             time(hour=8),
+            from_datetime,
             until_datetime,
         ):
             customer_changes = simulate_customer_changes(
@@ -194,9 +208,10 @@ def simulate_day(
     
         if (
             simulation_date.month in LOYALTY_REVIEW_MONTHS
-            and has_event_time_passed(
+            and is_event_within_window(
                 simulation_date,
                 time(hour=9),
+                from_datetime,
                 until_datetime,
             )
         ):
@@ -211,9 +226,10 @@ def simulate_day(
             silver_upgrades = loyalty_changes["silver_upgrades"]
             gold_upgrades = loyalty_changes["gold_upgrades"]
     
-        if has_event_time_passed(
+        if is_event_within_window(
             simulation_date,
             time(hour=10),
+            from_datetime,
             until_datetime,
         ):
             employee_changes = simulate_employee_changes(
@@ -239,9 +255,10 @@ def simulate_day(
     
     goods_receipt_ids = []
     
-    if has_event_time_passed(
+    if is_event_within_window(
         simulation_date,
         RECEIPT_TIME,
+        from_datetime,
         until_datetime,
     ):
         goods_receipt_ids = receive_due_purchase_orders(
@@ -259,13 +276,15 @@ def simulate_day(
         simulation_datetime,
         rng,
         scale,
+        from_datetime=from_datetime,
         until_datetime=until_datetime,
     )
-
+    
     returns_count = simulate_returns_day(
         conn,
         simulation_date,
         rng,
+        from_datetime=from_datetime,
         until_datetime=until_datetime,
     )
 
@@ -276,10 +295,15 @@ def simulate_day(
         rng,
     )
     
-    if (
-        until_datetime is None
-        or purchase_order_datetime <= until_datetime
-    ):
+    purchase_order_is_in_window = (
+        (from_datetime is None or purchase_order_datetime > from_datetime)
+        and (
+            until_datetime is None
+            or purchase_order_datetime <= until_datetime
+        )
+    )
+    
+    if purchase_order_is_in_window:
         purchase_order_ids = create_purchase_orders(
             conn,
             simulation_date,

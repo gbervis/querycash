@@ -19,6 +19,8 @@ from synthetic_database.simulation.run_tracking import (
     fail_abandoned_simulation_runs,
     fail_simulation_run,
     get_last_completed_date,
+    get_last_partial_datetime,
+    update_partial_simulation_checkpoint,
 )
 from synthetic_database.simulation.supplier_costs import (
     get_annual_inflation,
@@ -120,6 +122,7 @@ def run_simulation() -> None:
 
         results: list[dict] = []
 
+        # Simulate complete historical days.
         if start_date <= historical_end_date:
             print(
                 f"Running simulation from {start_date} "
@@ -209,15 +212,25 @@ def run_simulation() -> None:
         # Historical-live may need to populate today's activity
         # through the current wall-clock time before entering live mode.
         #
-        # This partial day deliberately does not update
-        # last_completed_date because that checkpoint represents
-        # fully completed simulation days only.
+        # last_completed_date continues to represent only complete days.
+        # Intraday progress is tracked independently through
+        # last_partial_datetime.
         if (
             config.mode == "historical_live"
             and partial_end_datetime is not None
             and configured_start_date <= partial_end_datetime.date()
         ):
             partial_date = partial_end_datetime.date()
+
+            last_partial_datetime = get_last_partial_datetime(conn)
+
+            partial_start_datetime = None
+
+            if (
+                last_partial_datetime is not None
+                and last_partial_datetime.date() == partial_date
+            ):
+                partial_start_datetime = last_partial_datetime
 
             daily_rng = random.Random(
                 get_daily_seed(
@@ -238,25 +251,71 @@ def run_simulation() -> None:
             )
 
             print()
-            print(
-                "Simulating partial business day through "
-                f"{partial_end_datetime.isoformat(timespec='seconds')}..."
-            )
+
+            if partial_start_datetime is None:
+                print(
+                    "Simulating partial business day through "
+                    f"{partial_end_datetime.isoformat(timespec='seconds')}..."
+                )
+            else:
+                print(
+                    "Resuming partial business day after "
+                    f"{partial_start_datetime.isoformat(timespec='seconds')} "
+                    "through "
+                    f"{partial_end_datetime.isoformat(timespec='seconds')}..."
+                )
+
+            partial_run_id = None
 
             try:
+                # Partial-day activity uses an independent run so its
+                # checkpoint is not attached to an already completed
+                # historical run.
+                partial_run_id = create_simulation_run(
+                    conn=conn,
+                    start_date=partial_date,
+                    target_end_date=partial_date,
+                )
+
+                # Persist the run before processing activity so that a
+                # later failure can be recorded against this run.
+                conn.commit()
+
                 partial_result = simulate_day(
                     conn=conn,
                     simulation_date=partial_date,
                     scale=config.scale,
                     rng=daily_rng,
                     annual_inflation=annual_inflation,
+                    from_datetime=partial_start_datetime,
                     until_datetime=partial_end_datetime,
+                )
+
+                # Business activity, partial checkpoint, and run
+                # completion are committed atomically.
+                update_partial_simulation_checkpoint(
+                    conn=conn,
+                    run_id=partial_run_id,
+                    completed_datetime=partial_end_datetime,
+                )
+
+                complete_simulation_run(
+                    conn=conn,
+                    run_id=partial_run_id,
                 )
 
                 conn.commit()
 
             except Exception:
                 conn.rollback()
+
+                if partial_run_id is not None:
+                    fail_simulation_run(
+                        conn=conn,
+                        run_id=partial_run_id,
+                    )
+                    conn.commit()
+
                 raise
 
             print(

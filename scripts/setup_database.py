@@ -52,27 +52,9 @@ PERMISSION_FILES = [
     PROJECT_ROOT / "sql" / "setup" / "01_permissions.sql",
 ]
 
-FUNCTION_FILES = [
-    PROJECT_ROOT / "sql" / "functions" / "record_sale.sql",
-    PROJECT_ROOT / "sql" / "functions" / "create_purchase_order.sql",
-    PROJECT_ROOT / "sql" / "functions" / "receive_goods.sql",
-    PROJECT_ROOT / "sql" / "functions" / "record_return.sql",
-    PROJECT_ROOT / "sql" / "functions" / "change_supplier_cost.sql",
-    PROJECT_ROOT / "sql" / "functions" / "change_product_price.sql",
-    PROJECT_ROOT / "sql" / "functions" / "register_customer.sql",
-    PROJECT_ROOT / "sql" / "functions" / "deactivate_customer.sql",
-    PROJECT_ROOT / "sql" / "functions" / "change_loyalty_tier.sql",
-    PROJECT_ROOT / "sql" / "functions" / "terminate_employee.sql",
-    PROJECT_ROOT / "sql" / "functions" / "hire_employee.sql",
-    PROJECT_ROOT / "sql" / "functions" / "promote_employee.sql",
-    PROJECT_ROOT / "sql" / "functions" / "create_store.sql",
-    PROJECT_ROOT / "sql" / "functions" / "create_store_inventory_item.sql",
-    PROJECT_ROOT / "sql" / "functions" / "create_simulation_run.sql",
-    PROJECT_ROOT / "sql" / "functions" / "update_simulation_checkpoint.sql",
-    PROJECT_ROOT / "sql" / "functions" / "complete_simulation_run.sql",
-    PROJECT_ROOT / "sql" / "functions" / "fail_simulation_run.sql",
-    PROJECT_ROOT / "sql" / "functions" / "fail_abandoned_simulation_runs.sql",
-]
+FUNCTIONS_DIR = PROJECT_ROOT / "sql" / "functions"
+
+FUNCTION_FILES = sorted(FUNCTIONS_DIR.glob("*.sql"))
 
 load_dotenv()
 

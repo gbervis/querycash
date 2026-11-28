@@ -542,9 +542,10 @@ def simulate_sales_day(
     simulation_date: datetime,
     rng: random.Random,
     scale: str = "medium",
+    from_datetime: datetime | None = None,
     until_datetime: datetime | None = None,
 ) -> int:
-    """Generate synthetic sales activity for one simulated day."""
+    """Generate synthetic sales activity within one simulated day."""
 
     if scale not in SCALE_MULTIPLIERS:
         raise ValueError(
@@ -617,6 +618,13 @@ def simulate_sales_day(
             )
             for _ in range(number_of_sales)
         )
+
+        if from_datetime is not None:
+            sale_times = [
+                sale_datetime
+                for sale_datetime in sale_times
+                if sale_datetime > from_datetime
+            ]
 
         if until_datetime is not None:
             sale_times = [
