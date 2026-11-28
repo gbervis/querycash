@@ -13,10 +13,12 @@ def test_run_simulation_marks_run_failed_on_error():
     """Mark the simulation run as failed when execution fails."""
 
     config = SimpleNamespace(
+        mode="historical",
         start_datetime=datetime(2021, 4, 1),
         end_datetime=datetime(2021, 4, 3, 23, 59, 59),
         scale="small",
         random_seed=42,
+        live_profile="realistic",
     )
 
     conn = MagicMock()
@@ -71,10 +73,12 @@ def test_run_simulation_reconciles_abandoned_runs():
     """Reconcile abandoned runs before reading the checkpoint."""
 
     config = SimpleNamespace(
+        mode="historical",
         start_datetime=datetime(2021, 4, 1),
         end_datetime=datetime(2021, 4, 3, 23, 59, 59),
         scale="small",
         random_seed=42,
+        live_profile="realistic",
     )
 
     conn = MagicMock()
