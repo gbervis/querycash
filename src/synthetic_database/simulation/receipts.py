@@ -13,7 +13,6 @@ from datetime import date, datetime, time
 import psycopg
 from psycopg.types.json import Jsonb
 
-
 RECEIPT_TIME = time(7, 0)
 
 
@@ -123,7 +122,7 @@ def receive_due_purchase_orders(
     goods_receipt_ids = []
 
     with conn.cursor() as cursor:
-        for purchase_order in due_purchase_orders:
+        for purchase_order in due_purchase_orders:          
             cursor.execute(
                 """
                 SELECT receive_goods(
