@@ -53,6 +53,63 @@ def test_simulate_sales_day_creates_sales_on_weekday(
 
     assert total_sales > 0
 
+def test_simulate_sales_day_respects_until_datetime(
+    db_connection,
+):
+    simulation_date = datetime(2021, 1, 4)
+    until_datetime = datetime(2021, 1, 4, 12, 0)
+
+    rng = random.Random(42)
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT COALESCE(MAX(sale_id), 0) FROM sales;"
+        )
+        previous_max_sale_id = cursor.fetchone()[0]
+
+    total_sales = simulate_sales_day(
+        conn=db_connection,
+        simulation_date=simulation_date,
+        rng=rng,
+        scale="small",
+        until_datetime=until_datetime,
+    )
+
+    assert total_sales > 0
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(sale_datetime)
+            FROM sales
+            WHERE sale_id > %s;
+            """,
+            (previous_max_sale_id,),
+        )
+
+        latest_sale = cursor.fetchone()[0]
+
+    assert latest_sale is not None
+    assert latest_sale <= until_datetime
+
+def test_simulate_sales_day_before_opening_creates_no_sales(
+    db_connection,
+):
+    simulation_date = datetime(2021, 1, 4)
+    until_datetime = datetime(2021, 1, 4, 7, 0)
+
+    rng = random.Random(42)
+
+    sales_count = simulate_sales_day(
+        conn=db_connection,
+        simulation_date=simulation_date,
+        rng=rng,
+        scale="small",
+        until_datetime=until_datetime,
+    )
+
+    assert sales_count == 0
+
 def test_simulate_sales_creates_sales_across_date_range(
     db_connection,
 ):
