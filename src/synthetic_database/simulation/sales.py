@@ -26,11 +26,11 @@ the transactional operation.
 """
 
 import random
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import psycopg
 from psycopg.types.json import Jsonb
-
 
 PAYMENT_METHODS = ("CARD", "CASH", "MOBILE")
 
@@ -118,6 +118,102 @@ SATURDAY_HOUR_WEIGHTS = {
     21: 1,
 }
 
+@dataclass
+class SalesContext:
+    """Reusable database state for sales generated within one day."""
+
+    employee_ids_by_store: dict[int, list[int]]
+    product_ids_by_store: dict[int, list[int]]
+    loyalty_card_ids: list[int]
+
+def load_sales_context(
+    conn: psycopg.Connection,
+    simulation_date: datetime,
+    store_ids: list[int],
+) -> SalesContext:
+    """Load reusable database state for one simulated sales day."""
+
+    employee_ids_by_store = {
+        store_id: []
+        for store_id in store_ids
+    }
+    product_ids_by_store = {
+        store_id: []
+        for store_id in store_ids
+    }
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                store_id,
+                employee_id
+            FROM employees
+            WHERE store_id = ANY(%s)
+              AND is_active = true
+            ORDER BY store_id, employee_id;
+            """,
+            (store_ids,),
+        )
+
+        for store_id, employee_id in cursor.fetchall():
+            employee_ids_by_store[store_id].append(
+                employee_id
+            )
+
+        cursor.execute(
+            """
+            SELECT
+                i.store_id,
+                i.product_id
+            FROM inventory AS i
+            JOIN products AS p
+                ON p.product_id = i.product_id
+            WHERE i.store_id = ANY(%s)
+              AND p.is_active = true
+              AND EXISTS (
+                  SELECT 1
+                  FROM product_prices AS pp
+                  WHERE pp.product_id = i.product_id
+                    AND pp.valid_from <= %s
+                    AND (
+                        pp.valid_to IS NULL
+                        OR pp.valid_to > %s
+                    )
+              )
+            ORDER BY i.store_id, i.product_id;
+            """,
+            (
+                store_ids,
+                simulation_date,
+                simulation_date,
+            ),
+        )
+
+        for store_id, product_id in cursor.fetchall():
+            product_ids_by_store[store_id].append(
+                product_id
+            )
+
+        cursor.execute(
+            """
+            SELECT card_id
+            FROM loyalty_cards
+            WHERE is_active = true
+            ORDER BY card_id;
+            """
+        )
+
+        loyalty_card_ids = [
+            row[0]
+            for row in cursor.fetchall()
+        ]
+
+    return SalesContext(
+        employee_ids_by_store=employee_ids_by_store,
+        product_ids_by_store=product_ids_by_store,
+        loyalty_card_ids=loyalty_card_ids,
+    )
 
 def generate_sale_time(
     simulation_date: datetime,
@@ -152,81 +248,99 @@ def simulate_sale(
     sale_datetime: datetime,
     rng: random.Random,
     store_id: int | None = None,
+    context: SalesContext | None = None,
 ) -> int:
     """Generate and record one synthetic sale."""
 
     with conn.cursor() as cursor:
-        # Select an active store with active employees.
-        cursor.execute(
-            """
-            SELECT DISTINCT s.store_id
-            FROM stores AS s
-            JOIN employees AS e
-                ON e.store_id = s.store_id
-            WHERE s.is_active = true
-              AND e.is_active = true;
-            """
-        )
-
-        store_ids = [row[0] for row in cursor.fetchall()]
-
-        if not store_ids:
-            raise RuntimeError(
-                "No active stores available for sales"
+        if store_id is None:
+            cursor.execute(
+                """
+                SELECT DISTINCT s.store_id
+                FROM stores AS s
+                JOIN employees AS e
+                    ON e.store_id = s.store_id
+                WHERE s.is_active = true
+                  AND e.is_active = true;
+                """
             )
 
-        if store_id is None:
+            store_ids = [
+                row[0]
+                for row in cursor.fetchall()
+            ]
+
+            if not store_ids:
+                raise RuntimeError(
+                    "No active stores available for sales"
+                )
+
             store_id = rng.choice(store_ids)
 
-        # Select an active employee from the chosen store.
-        cursor.execute(
-            """
-            SELECT employee_id
-            FROM employees
-            WHERE store_id = %s
-              AND is_active = true;
-            """,
-            (store_id,),
-        )
+        if context is not None:
+            employee_ids = context.employee_ids_by_store[
+                store_id
+            ]
+        else:
+            # Select an active employee from the chosen store.
+            cursor.execute(
+                """
+                SELECT employee_id
+                FROM employees
+                WHERE store_id = %s
+                  AND is_active = true;
+                """,
+                (store_id,),
+            )
 
-        employee_ids = [
-            row[0]
-            for row in cursor.fetchall()
-        ]
+            employee_ids = [
+                row[0]
+                for row in cursor.fetchall()
+            ]
+
+        if not employee_ids:
+            raise RuntimeError(
+                f"No active employees available at store {store_id}"
+            )
 
         employee_id = rng.choice(employee_ids)
 
-        # Select products currently stocked by the store.
-        cursor.execute(
-            """
-            SELECT i.product_id
-            FROM inventory AS i
-            JOIN products AS p
-                ON p.product_id = i.product_id
-            WHERE i.store_id = %s
-              AND p.is_active = true
-              AND EXISTS (
-                  SELECT 1
-                  FROM product_prices AS pp
-                  WHERE pp.product_id = i.product_id
-                    AND pp.valid_from <= %s
-                    AND (
-                        pp.valid_to IS NULL
-                        OR pp.valid_to > %s
-                    )
-              );
-            """,
-            (
-                store_id,
-                sale_datetime,
-                sale_datetime,
-            ),
-        )
+        if context is not None:
+            product_ids = context.product_ids_by_store[
+                store_id
+            ]
+        else:
+            # Select products currently stocked by the store.
+            cursor.execute(
+                """
+                SELECT i.product_id
+                FROM inventory AS i
+                JOIN products AS p
+                    ON p.product_id = i.product_id
+                WHERE i.store_id = %s
+                  AND p.is_active = true
+                  AND EXISTS (
+                      SELECT 1
+                      FROM product_prices AS pp
+                      WHERE pp.product_id = i.product_id
+                        AND pp.valid_from <= %s
+                        AND (
+                            pp.valid_to IS NULL
+                            OR pp.valid_to > %s
+                        )
+                  );
+                """,
+                (
+                    store_id,
+                    sale_datetime,
+                    sale_datetime,
+                ),
+            )
 
-        product_ids = [
-            row[0]
-            for row in cursor.fetchall()
-        ]
+            product_ids = [
+                row[0]
+                for row in cursor.fetchall()
+            ]
 
         if not product_ids:
             raise RuntimeError(
@@ -261,18 +375,21 @@ def simulate_sale(
         loyalty_card_id = None
 
         if rng.random() < 0.5:
-            cursor.execute(
-                """
-                SELECT card_id
-                FROM loyalty_cards
-                WHERE is_active = true;
-                """
-            )
+            if context is not None:
+                loyalty_cards = context.loyalty_card_ids
+            else:
+                cursor.execute(
+                    """
+                    SELECT card_id
+                    FROM loyalty_cards
+                    WHERE is_active = true;
+                    """
+                )
 
-            loyalty_cards = [
-                row[0]
-                for row in cursor.fetchall()
-            ]
+                loyalty_cards = [
+                    row[0]
+                    for row in cursor.fetchall()
+                ]
 
             if loyalty_cards:
                 loyalty_card_id = rng.choice(
@@ -364,6 +481,17 @@ def simulate_sales_day(
 
         stores = cursor.fetchall()
 
+    store_ids = [
+        store_id
+        for store_id, _ in stores
+    ]
+
+    sales_context = load_sales_context(
+        conn=conn,
+        simulation_date=simulation_date,
+        store_ids=store_ids,
+    )
+
     demand_multiplier = get_sales_demand_multiplier(
         simulation_date
     )
@@ -406,6 +534,7 @@ def simulate_sales_day(
                 sale_datetime=sale_datetime,
                 rng=rng,
                 store_id=store_id,
+                context=sales_context,
             )
 
             total_sales += 1

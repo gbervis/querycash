@@ -26,3 +26,8 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+markers = [
+    "performance: performance and benchmark tests",
+]
