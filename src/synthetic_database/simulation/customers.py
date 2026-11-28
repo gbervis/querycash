@@ -73,6 +73,52 @@ def generate_customer_data(
     }
 
 
+def simulate_customer_registration(
+    conn: psycopg.Connection,
+    effective_datetime: datetime,
+    rng: random.Random,
+    fake: Faker | None = None,
+) -> int:
+    """Register one new synthetic customer."""
+
+    if fake is None:
+        fake = Faker("en_US")
+        fake.seed_instance(
+            rng.randint(0, 2**32 - 1)
+        )
+
+    customer = generate_customer_data(
+        effective_datetime=effective_datetime,
+        rng=rng,
+        fake=fake,
+    )
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT register_customer(
+                %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s
+            )
+            """,
+            (
+                customer["first_name"],
+                customer["last_name"],
+                customer["birth_date"],
+                customer["gender"],
+                customer["email"],
+                customer["phone"],
+                customer["city"],
+                customer["postal_code"],
+                customer["marketing_opt_in"],
+                effective_datetime,
+            ),
+        )
+
+        customer_id = cur.fetchone()[0]
+
+    return customer_id
+
 def simulate_customer_growth(
     conn: psycopg.Connection,
     effective_datetime: datetime,
@@ -108,37 +154,15 @@ def simulate_customer_growth(
         rng.randint(0, 2**32 - 1)
     )
 
-    with conn.cursor() as cur:
-        for _ in range(new_customer_count):
-            customer = generate_customer_data(
-                effective_datetime,
-                rng,
-                fake,
-            )
-
-            cur.execute(
-                """
-                SELECT register_customer(
-                    %s, %s, %s, %s, %s,
-                    %s, %s, %s, %s, %s
-                )
-                """,
-                (
-                    customer["first_name"],
-                    customer["last_name"],
-                    customer["birth_date"],
-                    customer["gender"],
-                    customer["email"],
-                    customer["phone"],
-                    customer["city"],
-                    customer["postal_code"],
-                    customer["marketing_opt_in"],
-                    effective_datetime,
-                ),
-            )
+    for _ in range(new_customer_count):
+        simulate_customer_registration(
+            conn=conn,
+            effective_datetime=effective_datetime,
+            rng=rng,
+            fake=fake,
+        )
 
     return new_customer_count
-
 
 def simulate_customer_inactivation(
     conn: psycopg.Connection,

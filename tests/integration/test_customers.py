@@ -9,6 +9,7 @@ from synthetic_database.simulation.customers import (
     simulate_customer_changes,
     simulate_customer_growth,
     simulate_customer_inactivation,
+    simulate_customer_registration,
     simulate_loyalty_tier_review,
 )
 
@@ -175,6 +176,55 @@ def test_deactivate_customer_rejects_nonexistent_customer(
                 """,
                 (999_999_999, datetime(2021, 7, 1, 8, 0)),
             )
+
+def test_simulate_customer_registration_creates_customer_and_loyalty_card(
+    db_connection: psycopg.Connection,
+):
+    effective_datetime = datetime(2021, 6, 15, 14, 30)
+    rng = random.Random(42)
+
+    customer_id = simulate_customer_registration(
+        conn=db_connection,
+        effective_datetime=effective_datetime,
+        rng=rng,
+    )
+
+    with db_connection.cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                is_active,
+                created_at
+            FROM customers
+            WHERE customer_id = %s
+            """,
+            (customer_id,),
+        )
+
+        customer = cur.fetchone()
+
+        cur.execute(
+            """
+            SELECT
+                loyalty_tier,
+                is_active,
+                issued_at
+            FROM loyalty_cards
+            WHERE customer_id = %s
+            """,
+            (customer_id,),
+        )
+
+        card = cur.fetchone()
+
+    assert customer is not None
+    assert customer[0] is True
+    assert customer[1] == effective_datetime
+
+    assert card is not None
+    assert card[0] == "Bronze"
+    assert card[1] is True
+    assert card[2] == effective_datetime
 
 def test_simulate_customer_growth_creates_customers_and_cards(
     db_connection: psycopg.Connection,
