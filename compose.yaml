@@ -99,6 +99,36 @@ services:
       - python
       - scripts/initialize_data.py
 
+  initialize-test:
+    profiles:
+      - test
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: querycash
+      QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
+      QUERYCASH_CONFIG_FILE: /app/config/simulation.test.yaml
+      QUERYCASH_BIGBASKET_FILE: /app/data/raw/BigBasket.csv
+
+    volumes:
+      - credentials_data:/run/querycash
+      - raw_data:/app/data
+
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      download-data:
+        condition: service_completed_successfully
+
+    command:
+      - python
+      - scripts/initialize_data.py
+
   simulation:
     build:
       context: .
@@ -137,13 +167,13 @@ services:
       DB_PORT: 5432
       DB_NAME: querycash
       QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
-      QUERYCASH_CONFIG_FILE: /app/config/simulation.yaml
+      QUERYCASH_CONFIG_FILE: /app/config/simulation.test.yaml
 
     volumes:
       - credentials_data:/run/querycash
 
     depends_on:
-      simulation:
+      initialize-test:
         condition: service_completed_successfully
 
     command:
