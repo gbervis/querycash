@@ -22,6 +22,28 @@ services:
       timeout: 5s
       retries: 10
 
+  db-test:
+    profiles:
+      - test
+
+    image: postgres:18
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+
+    tmpfs:
+      - /var/lib/postgresql
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   credentials:
     build:
       context: .
@@ -52,6 +74,36 @@ services:
 
     depends_on:
       db:
+        condition: service_healthy
+      credentials:
+        condition: service_completed_successfully
+
+    command:
+      - python
+      - scripts/setup_database.py
+
+  bootstrap-test:
+    profiles:
+      - test
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    environment:
+      DB_HOST: db-test
+      DB_PORT: 5432
+      DB_NAME: querycash
+      DB_HUMAN_USER: ${DB_HUMAN_USER}
+      DB_HUMAN_PASSWORD: ${DB_HUMAN_PASSWORD}
+      DB_PASSWORD_POSTGRES: ${POSTGRES_PASSWORD}
+      QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
+
+    volumes:
+      - credentials_data:/run/querycash
+
+    depends_on:
+      db-test:
         condition: service_healthy
       credentials:
         condition: service_completed_successfully
@@ -108,7 +160,7 @@ services:
       dockerfile: Dockerfile
 
     environment:
-      DB_HOST: db
+      DB_HOST: db-test
       DB_PORT: 5432
       DB_NAME: querycash
       QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
@@ -120,7 +172,7 @@ services:
       - raw_data:/app/data
 
     depends_on:
-      bootstrap:
+      bootstrap-test:
         condition: service_completed_successfully
       download-data:
         condition: service_completed_successfully
@@ -152,6 +204,32 @@ services:
       - python
       - scripts/run_simulation.py
 
+  simulation-test:
+    profiles:
+      - test
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    environment:
+      DB_HOST: db-test
+      DB_PORT: 5432
+      DB_NAME: querycash
+      QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
+      QUERYCASH_CONFIG_FILE: /app/config/simulation.test.yaml
+
+    volumes:
+      - credentials_data:/run/querycash
+
+    depends_on:
+      initialize-test:
+        condition: service_completed_successfully
+
+    command:
+      - python
+      - scripts/run_simulation.py
+
   test:
     profiles:
       - test
@@ -163,7 +241,7 @@ services:
         INSTALL_DEV: "true"
 
     environment:
-      DB_HOST: db
+      DB_HOST: db-test
       DB_PORT: 5432
       DB_NAME: querycash
       QUERYCASH_CREDENTIALS_FILE: /run/querycash/technical_credentials.env
@@ -173,7 +251,7 @@ services:
       - credentials_data:/run/querycash
 
     depends_on:
-      initialize-test:
+      simulation-test:
         condition: service_completed_successfully
 
     command:
