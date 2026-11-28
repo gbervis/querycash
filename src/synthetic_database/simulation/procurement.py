@@ -9,18 +9,38 @@ validates and executes the purchase order transaction.
 """
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 import random
 
 import psycopg
 from psycopg.types.json import Jsonb
-
 
 TARGET_STOCK_MULTIPLIER = 5
 
 MIN_DELIVERY_DAYS = 1
 MAX_DELIVERY_DAYS = 5
 
+PURCHASE_ORDER_TIME_START = 19
+PURCHASE_ORDER_TIME_END = 21
+
+
+def generate_purchase_order_time(
+    order_date: date,
+    rng: random.Random,
+) -> datetime:
+    """Generate the daily procurement execution time."""
+
+    return datetime.combine(
+        order_date,
+        time(
+            hour=rng.randint(
+                PURCHASE_ORDER_TIME_START,
+                PURCHASE_ORDER_TIME_END,
+            ),
+            minute=rng.randint(0, 59),
+            second=rng.randint(0, 59),
+        ),
+    )
 
 def find_reorder_requirements(
     conn: psycopg.Connection,

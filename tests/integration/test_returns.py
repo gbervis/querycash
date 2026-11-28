@@ -1,6 +1,7 @@
 """Integration tests for customer return simulation."""
 
 import random
+from datetime import datetime, time
 
 from synthetic_database.simulation.returns import (
     simulate_returns_day,
@@ -152,3 +153,78 @@ def test_simulate_returns_day_uses_supervisor_approval(
         invalid_approvals = cursor.fetchone()[0]
 
     assert invalid_approvals == 0
+
+def test_simulate_returns_day_respects_until_datetime(
+    db_connection,
+):
+    rng = AlwaysReturnRandom(42)
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(sale_datetime)::date
+            FROM sales;
+            """
+        )
+        return_date = cursor.fetchone()[0]
+
+        cursor.execute(
+            """
+            SELECT COALESCE(MAX(return_id), 0)
+            FROM returns;
+            """
+        )
+        previous_max_return_id = cursor.fetchone()[0]
+
+    until_datetime = datetime.combine(
+        return_date,
+        time(hour=12),
+    )
+
+    simulate_returns_day(
+        conn=db_connection,
+        return_date=return_date,
+        rng=rng,
+        until_datetime=until_datetime,
+    )
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(return_datetime)
+            FROM returns
+            WHERE return_id > %s;
+            """,
+            (previous_max_return_id,),
+        )
+
+        latest_return = cursor.fetchone()[0]
+
+    if latest_return is not None:
+        assert latest_return <= until_datetime
+
+def test_simulate_returns_day_before_return_window_creates_no_returns(
+    db_connection,
+):
+    rng = AlwaysReturnRandom(42)
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT MAX(sale_datetime)::date
+            FROM sales;
+            """
+        )
+        return_date = cursor.fetchone()[0]
+
+    return_count = simulate_returns_day(
+        conn=db_connection,
+        return_date=return_date,
+        rng=rng,
+        until_datetime=datetime.combine(
+            return_date,
+            time(hour=8, minute=59),
+        ),
+    )
+
+    assert return_count == 0

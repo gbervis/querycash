@@ -69,6 +69,7 @@ def simulate_returns_day(
     conn: psycopg.Connection,
     return_date: date,
     rng: random.Random,
+    until_datetime: datetime | None = None,
 ) -> int:
     """Simulate customer returns for one business day."""
 
@@ -183,6 +184,12 @@ def simulate_returns_day(
                 second=rng.randint(0, 59),
             ),
         )
+        
+        if (
+            until_datetime is not None
+            and return_datetime > until_datetime
+        ):
+            continue
 
         items = [
             {

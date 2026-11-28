@@ -10,8 +10,10 @@ from synthetic_database.simulation.prices import (
 )
 from synthetic_database.simulation.procurement import (
     create_purchase_orders,
+    generate_purchase_order_time,
 )
 from synthetic_database.simulation.receipts import (
+    RECEIPT_TIME,
     receive_due_purchase_orders,
 )
 from synthetic_database.simulation.sales import (
@@ -79,6 +81,22 @@ def is_first_business_day_of_month(
 
     return simulation_date == first_day
 
+def has_event_time_passed(
+    simulation_date: date,
+    event_time: time,
+    until_datetime: datetime | None,
+) -> bool:
+    """Return whether a scheduled event should run."""
+
+    if until_datetime is None:
+        return True
+
+    event_datetime = datetime.combine(
+        simulation_date,
+        event_time,
+    )
+
+    return event_datetime <= until_datetime
 
 def simulate_day(
     conn: psycopg.Connection,
@@ -86,6 +104,7 @@ def simulate_day(
     scale: str,
     rng: random.Random,
     annual_inflation: float,
+    until_datetime: datetime | None = None,
 ) -> dict:
     if simulation_date.weekday() == SUNDAY:
         return {
@@ -107,8 +126,6 @@ def simulate_day(
             "stores_opened": 0,
         }
 
-    stores_opened = 0
-
     stores_opened = simulate_store_openings(
         conn=conn,
         rng=rng,
@@ -127,11 +144,13 @@ def simulate_day(
     employee_promotions = 0
     employee_growth_hires = 0
 
-    if is_first_business_day_of_month(
-        simulation_date
-    ):
-        supplier_cost_changes = (
-            simulate_supplier_cost_changes(
+    if is_first_business_day_of_month(simulation_date):
+        if has_event_time_passed(
+            simulation_date,
+            time.min,
+            until_datetime,
+        ):
+            supplier_cost_changes = simulate_supplier_cost_changes(
                 conn=conn,
                 effective_datetime=datetime.combine(
                     simulation_date,
@@ -140,10 +159,13 @@ def simulate_day(
                 annual_inflation=annual_inflation,
                 rng=rng,
             )
-        )
-
-        product_price_changes = (
-            simulate_product_price_changes(
+    
+        if has_event_time_passed(
+            simulation_date,
+            time(hour=7),
+            until_datetime,
+        ):
+            product_price_changes = simulate_product_price_changes(
                 conn=conn,
                 effective_datetime=datetime.combine(
                     simulation_date,
@@ -151,22 +173,33 @@ def simulate_day(
                 ),
                 rng=rng,
             )
-        )
-
-        customer_changes = simulate_customer_changes(
-            conn=conn,
-            effective_datetime=datetime.combine(
-                simulation_date,
-                time(hour=8),
-            ),
-            scale=scale,
-            rng=rng,
-        )
     
-        new_customers = customer_changes["new_customers"]
-        inactive_customers = customer_changes["inactive_customers"]
-
-        if simulation_date.month in LOYALTY_REVIEW_MONTHS:
+        if has_event_time_passed(
+            simulation_date,
+            time(hour=8),
+            until_datetime,
+        ):
+            customer_changes = simulate_customer_changes(
+                conn=conn,
+                effective_datetime=datetime.combine(
+                    simulation_date,
+                    time(hour=8),
+                ),
+                scale=scale,
+                rng=rng,
+            )
+    
+            new_customers = customer_changes["new_customers"]
+            inactive_customers = customer_changes["inactive_customers"]
+    
+        if (
+            simulation_date.month in LOYALTY_REVIEW_MONTHS
+            and has_event_time_passed(
+                simulation_date,
+                time(hour=9),
+                until_datetime,
+            )
+        ):
             loyalty_changes = simulate_loyalty_tier_review(
                 conn=conn,
                 effective_datetime=datetime.combine(
@@ -174,37 +207,47 @@ def simulate_day(
                     time(hour=9),
                 ),
             )
-        
+    
             silver_upgrades = loyalty_changes["silver_upgrades"]
             gold_upgrades = loyalty_changes["gold_upgrades"]
-
-        employee_changes = simulate_employee_changes(
-            conn=conn,
-            rng=rng,
-            scale=scale,
-            event_datetime=datetime.combine(
-                simulation_date,
-                time(hour=10),
-            ),
-        )
-
-        employee_departures = employee_changes[
-            "departures"
-        ]
-        employee_replacement_hires = employee_changes[
-            "replacement_hires"
-        ]
-        employee_promotions = employee_changes[
-            "internal_promotions"
-        ]
-        employee_growth_hires = employee_changes[
-            "growth_hires"
-        ]
-
-    goods_receipt_ids = receive_due_purchase_orders(
-        conn,
+    
+        if has_event_time_passed(
+            simulation_date,
+            time(hour=10),
+            until_datetime,
+        ):
+            employee_changes = simulate_employee_changes(
+                conn=conn,
+                rng=rng,
+                scale=scale,
+                event_datetime=datetime.combine(
+                    simulation_date,
+                    time(hour=10),
+                ),
+            )
+    
+            employee_departures = employee_changes["departures"]
+            employee_replacement_hires = employee_changes[
+                "replacement_hires"
+            ]
+            employee_promotions = employee_changes[
+                "internal_promotions"
+            ]
+            employee_growth_hires = employee_changes[
+                "growth_hires"
+            ]
+    
+    goods_receipt_ids = []
+    
+    if has_event_time_passed(
         simulation_date,
-    )
+        RECEIPT_TIME,
+        until_datetime,
+    ):
+        goods_receipt_ids = receive_due_purchase_orders(
+            conn,
+            simulation_date,
+        )
 
     simulation_datetime = datetime.combine(
         simulation_date,
@@ -216,19 +259,32 @@ def simulate_day(
         simulation_datetime,
         rng,
         scale,
+        until_datetime=until_datetime,
     )
 
     returns_count = simulate_returns_day(
         conn,
         simulation_date,
         rng,
+        until_datetime=until_datetime,
     )
 
-    purchase_order_ids = create_purchase_orders(
-        conn,
+    purchase_order_ids = []
+    
+    purchase_order_datetime = generate_purchase_order_time(
         simulation_date,
         rng,
     )
+    
+    if (
+        until_datetime is None
+        or purchase_order_datetime <= until_datetime
+    ):
+        purchase_order_ids = create_purchase_orders(
+            conn,
+            simulation_date,
+            rng,
+        )
 
     return {
         "date": simulation_date,

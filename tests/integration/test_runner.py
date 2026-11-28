@@ -1,20 +1,26 @@
 """Integration tests for synthetic business simulation orchestration."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 import random
 
 import pytest
 from unittest.mock import patch
 
 from synthetic_database.simulation.runner import (
-    simulate_date_range,
-    simulate_day,
     get_daily_seed,
     get_yearly_seed,
+    has_event_time_passed,
+    is_first_business_day_of_month,
+    simulate_day,
+    simulate_date_range,
 )
 
 from synthetic_database.simulation.run_tracking import (
     create_simulation_run,
+)
+
+from synthetic_database.simulation.supplier_costs import (
+    get_annual_inflation,
 )
 
 TEST_DATE = date(2021, 1, 4)
@@ -315,3 +321,80 @@ def test_simulation_preserves_last_checkpoint_after_failure(
         last_completed_date = cursor.fetchone()[0]
 
     assert last_completed_date == failure_date - timedelta(days=1)
+
+def test_has_event_time_passed_for_partial_day():
+    simulation_date = date(2021, 2, 1)
+    until_datetime = datetime(2021, 2, 1, 8, 30)
+
+    assert has_event_time_passed(
+        simulation_date,
+        time(hour=8),
+        until_datetime,
+    )
+
+    assert not has_event_time_passed(
+        simulation_date,
+        time(hour=9),
+        until_datetime,
+    )
+
+def test_has_event_time_passed_for_full_day():
+    assert has_event_time_passed(
+        date(2021, 2, 1),
+        time(hour=23),
+        None,
+    )
+
+def test_simulate_day_respects_partial_day_cutoff(
+    db_connection,
+):
+    simulation_date = date(2021, 2, 1)
+    until_datetime = datetime(
+        2021,
+        2,
+        1,
+        6,
+        59,
+        59,
+    )
+
+    daily_rng = random.Random(
+        get_daily_seed(
+            42,
+            simulation_date,
+        )
+    )
+
+    yearly_rng = random.Random(
+        get_yearly_seed(
+            42,
+            simulation_date.year,
+        )
+    )
+
+    annual_inflation = get_annual_inflation(
+        yearly_rng
+    )
+
+    result = simulate_day(
+        conn=db_connection,
+        simulation_date=simulation_date,
+        scale="small",
+        rng=daily_rng,
+        annual_inflation=annual_inflation,
+        until_datetime=until_datetime,
+    )
+
+    assert result["product_price_changes"] == 0
+    assert result["new_customers"] == 0
+    assert result["inactive_customers"] == 0
+    assert result["goods_receipts"] == 0
+    assert result["sales"] == 0
+    assert result["returns"] == 0
+    assert result["purchase_orders"] == 0
+    assert result["silver_upgrades"] == 0
+    assert result["gold_upgrades"] == 0
+    assert result["employee_departures"] == 0
+    assert result["employee_replacement_hires"] == 0
+    assert result["employee_promotions"] == 0
+    assert result["employee_growth_hires"] == 0
