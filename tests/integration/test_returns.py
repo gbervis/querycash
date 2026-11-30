@@ -4,6 +4,7 @@ import random
 from datetime import datetime, time
 
 from synthetic_database.simulation.returns import (
+    simulate_return,
     simulate_returns_day,
 )
 
@@ -290,3 +291,59 @@ def test_simulate_returns_day_respects_datetime_window(
 
     if latest_return is not None:
         assert latest_return <= until_datetime
+
+def test_simulate_return_creates_single_return(
+    db_connection,
+):
+    rng = random.Random(42)
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                s.sale_id,
+                s.store_id,
+                s.sale_datetime
+            FROM sales AS s
+            WHERE EXISTS (
+                SELECT 1
+                FROM sale_items AS si
+                WHERE si.sale_id = s.sale_id
+            )
+            ORDER BY s.sale_id
+            LIMIT 1;
+            """
+        )
+
+        sale_id, store_id, sale_datetime = cursor.fetchone()
+
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM returns;
+            """
+        )
+
+        returns_before = cursor.fetchone()[0]
+
+    created = simulate_return(
+        conn=db_connection,
+        sale_id=sale_id,
+        store_id=store_id,
+        return_datetime=sale_datetime,
+        rng=rng,
+    )
+
+    assert created is True
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM returns;
+            """
+        )
+
+        returns_after = cursor.fetchone()[0]
+
+    assert returns_after == returns_before + 1

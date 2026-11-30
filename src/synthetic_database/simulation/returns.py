@@ -65,6 +65,139 @@ def find_return_candidates(
 
         return cursor.fetchall()
 
+
+def simulate_return(
+    conn: psycopg.Connection,
+    sale_id: int,
+    store_id: int,
+    return_datetime: datetime,
+    rng: random.Random,
+) -> bool:
+    """Simulate one customer return for an eligible sale."""
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                si.line_number,
+                si.quantity
+                    - COALESCE(
+                        SUM(ri.quantity),
+                        0
+                    ) AS remaining_quantity
+            FROM sale_items AS si
+            LEFT JOIN return_items AS ri
+                ON ri.sale_id = si.sale_id
+                AND ri.sale_line_number = si.line_number
+            WHERE si.sale_id = %s
+            GROUP BY
+                si.line_number,
+                si.quantity
+            HAVING si.quantity
+                - COALESCE(
+                    SUM(ri.quantity),
+                    0
+                ) > 0;
+            """,
+            (sale_id,),
+        )
+
+        available_lines = cursor.fetchall()
+
+    if not available_lines:
+        return False
+
+    sale_line_number, remaining_quantity = rng.choice(
+        available_lines
+    )
+
+    max_quantity = int(remaining_quantity)
+
+    if max_quantity < 1:
+        return False
+
+    quantity = rng.randint(1, max_quantity)
+
+    return_reason, return_to_stock = rng.choice(
+        RETURN_REASONS
+    )
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT e.employee_id
+            FROM employees AS e
+            WHERE e.store_id = %s
+              AND e.is_active = true
+            ORDER BY e.employee_id;
+            """,
+            (store_id,),
+        )
+
+        employees = [
+            row[0]
+            for row in cursor.fetchall()
+        ]
+
+        cursor.execute(
+            """
+            SELECT e.employee_id
+            FROM employees AS e
+            JOIN employee_roles AS er
+                ON er.role_id = e.role_id
+            WHERE e.store_id = %s
+              AND e.is_active = true
+              AND er.role_name = 'Supervisor'
+            ORDER BY e.employee_id;
+            """,
+            (store_id,),
+        )
+
+        supervisors = [
+            row[0]
+            for row in cursor.fetchall()
+        ]
+
+    if not employees or not supervisors:
+        return False
+
+    created_by_employee_id = rng.choice(employees)
+    approved_by_employee_id = rng.choice(supervisors)
+
+    items = [
+        {
+            "sale_line_number": sale_line_number,
+            "quantity": quantity,
+            "return_reason": return_reason,
+            "return_to_stock": return_to_stock,
+        }
+    ]
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT record_return(
+                %s,
+                %s,
+                %s,
+                %s,
+                %s
+            );
+            """,
+            (
+                sale_id,
+                created_by_employee_id,
+                approved_by_employee_id,
+                return_datetime,
+                Jsonb(items),
+            ),
+        )
+
+        cursor.fetchone()
+
+    return True
+
+
 def simulate_returns_day(
     conn: psycopg.Connection,
     return_date: date,
@@ -72,7 +205,6 @@ def simulate_returns_day(
     from_datetime: datetime | None = None,
     until_datetime: datetime | None = None,
 ) -> int:
-    """Simulate customer returns for one business day."""
     """Simulate customer returns for one business day."""
 
     candidates = find_return_candidates(
@@ -86,95 +218,6 @@ def simulate_returns_day(
         if rng.random() >= RETURN_RATE:
             continue
 
-        with conn.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT
-                    si.line_number,
-                    si.quantity
-                        - COALESCE(
-                            SUM(ri.quantity),
-                            0
-                        ) AS remaining_quantity
-                FROM sale_items AS si
-                LEFT JOIN return_items AS ri
-                    ON ri.sale_id = si.sale_id
-                    AND ri.sale_line_number = si.line_number
-                WHERE si.sale_id = %s
-                GROUP BY
-                    si.line_number,
-                    si.quantity
-                HAVING si.quantity
-                    - COALESCE(
-                        SUM(ri.quantity),
-                        0
-                    ) > 0;
-                """,
-                (sale_id,),
-            )
-
-            available_lines = cursor.fetchall()
-
-        if not available_lines:
-            continue
-
-        sale_line_number, remaining_quantity = rng.choice(
-            available_lines
-        )
-
-        max_quantity = int(remaining_quantity)
-
-        if max_quantity < 1:
-            continue
-
-        quantity = rng.randint(1, max_quantity)
-
-        return_reason, return_to_stock = rng.choice(
-            RETURN_REASONS
-        )
-
-        with conn.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT e.employee_id
-                FROM employees AS e
-                WHERE e.store_id = %s
-                  AND e.is_active = true
-                ORDER BY e.employee_id;
-                """,
-                (store_id,),
-            )
-
-            employees = [
-                row[0]
-                for row in cursor.fetchall()
-            ]
-
-            cursor.execute(
-                """
-                SELECT e.employee_id
-                FROM employees AS e
-                JOIN employee_roles AS er
-                    ON er.role_id = e.role_id
-                WHERE e.store_id = %s
-                  AND e.is_active = true
-                  AND er.role_name = 'Supervisor'
-                ORDER BY e.employee_id;
-                """,
-                (store_id,),
-            )
-
-            supervisors = [
-                row[0]
-                for row in cursor.fetchall()
-            ]
-
-        if not employees or not supervisors:
-            continue
-
-        created_by_employee_id = rng.choice(employees)
-        approved_by_employee_id = rng.choice(supervisors)
-
         return_datetime = datetime.combine(
             return_date,
             time(
@@ -186,50 +229,28 @@ def simulate_returns_day(
                 second=rng.randint(0, 59),
             ),
         )
-        
+
         if (
             from_datetime is not None
             and return_datetime <= from_datetime
         ):
             continue
-        
+
         if (
             until_datetime is not None
             and return_datetime > until_datetime
         ):
             continue
 
-        items = [
-            {
-                "sale_line_number": sale_line_number,
-                "quantity": quantity,
-                "return_reason": return_reason,
-                "return_to_stock": return_to_stock,
-            }
-        ]
+        created = simulate_return(
+            conn=conn,
+            sale_id=sale_id,
+            store_id=store_id,
+            return_datetime=return_datetime,
+            rng=rng,
+        )
 
-        with conn.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT record_return(
-                    %s,
-                    %s,
-                    %s,
-                    %s,
-                    %s
-                );
-                """,
-                (
-                    sale_id,
-                    created_by_employee_id,
-                    approved_by_employee_id,
-                    return_datetime,
-                    Jsonb(items),
-                ),
-            )
-
-            cursor.fetchone()
-
-        return_count += 1
+        if created:
+            return_count += 1
 
     return return_count
