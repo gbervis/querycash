@@ -65,6 +65,54 @@ def find_return_candidates(
 
         return cursor.fetchall()
 
+def find_live_return_candidates(
+    conn: psycopg.Connection,
+    store_id: int,
+    current_datetime: datetime,
+    lookback_hours: int = 48,
+) -> list[int]:
+    """Find recent sales eligible for a live customer return."""
+
+    from_datetime = current_datetime - timedelta(
+        hours=lookback_hours
+    )
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT s.sale_id
+            FROM sales AS s
+            WHERE s.store_id = %s
+              AND s.sale_datetime >= %s
+              AND s.sale_datetime < %s
+              AND EXISTS (
+                  SELECT 1
+                  FROM sale_items AS si
+                  WHERE si.sale_id = s.sale_id
+                    AND si.quantity > COALESCE(
+                        (
+                            SELECT SUM(ri.quantity)
+                            FROM return_items AS ri
+                            WHERE ri.sale_id = si.sale_id
+                              AND ri.sale_line_number = si.line_number
+                        ),
+                        0
+                    )
+              )
+            ORDER BY s.sale_id;
+            """,
+            (
+                store_id,
+                from_datetime,
+                current_datetime,
+            ),
+        )
+
+        return [
+            row[0]
+            for row in cursor.fetchall()
+        ]
+
 
 def simulate_return(
     conn: psycopg.Connection,
