@@ -88,7 +88,7 @@ def test_historical_mode_uses_complete_date_range(
 
 
 @patch(
-    "synthetic_database.simulation.runtime.run_live_sales"
+    "synthetic_database.simulation.runtime.run_live_simulation"
 )
 @patch(
     "synthetic_database.simulation.runtime.simulate_day"
@@ -123,7 +123,7 @@ def test_historical_live_with_past_end_skips_partial_day(
     mock_load_config,
     mock_get_connection,
     mock_simulate_day,
-    mock_run_live_sales,
+    mock_run_live_simulation,
 ):
     """
     Historical-live with a past end date should backfill the
@@ -158,7 +158,7 @@ def test_historical_live_with_past_end_skips_partial_day(
 
     mock_simulate_day.assert_not_called()
 
-    mock_run_live_sales.assert_called_once_with(
+    mock_run_live_simulation.assert_called_once_with(
         conn=conn,
         scale="small",
         random_seed=42,
@@ -178,7 +178,7 @@ def test_historical_live_with_past_end_skips_partial_day(
     "synthetic_database.simulation.runtime.get_annual_inflation"
 )
 @patch(
-    "synthetic_database.simulation.runtime.run_live_sales"
+    "synthetic_database.simulation.runtime.run_live_simulation"
 )
 @patch(
     "synthetic_database.simulation.runtime.simulate_day"
@@ -213,7 +213,7 @@ def test_historical_live_simulates_today_as_partial_day(
     mock_load_config,
     mock_get_connection,
     mock_simulate_day,
-    mock_run_live_sales,
+    mock_run_live_simulation,
     mock_get_annual_inflation,
     mock_last_partial,
     mock_update_partial,
@@ -297,7 +297,7 @@ def test_historical_live_simulates_today_as_partial_day(
         run_id=4,
     )
 
-    mock_run_live_sales.assert_called_once_with(
+    mock_run_live_simulation.assert_called_once_with(
         conn=conn,
         scale="small",
         random_seed=42,
@@ -317,7 +317,7 @@ def test_historical_live_simulates_today_as_partial_day(
     "synthetic_database.simulation.runtime.get_annual_inflation"
 )
 @patch(
-    "synthetic_database.simulation.runtime.run_live_sales"
+    "synthetic_database.simulation.runtime.run_live_simulation"
 )
 @patch(
     "synthetic_database.simulation.runtime.simulate_day"
@@ -352,7 +352,7 @@ def test_partial_day_is_not_included_in_historical_checkpoint_range(
     mock_load_config,
     mock_get_connection,
     mock_simulate_day,
-    mock_run_live_sales,
+    mock_run_live_simulation,
     mock_get_annual_inflation,
     mock_last_partial,
     mock_update_partial,
@@ -406,7 +406,7 @@ def test_partial_day_is_not_included_in_historical_checkpoint_range(
 
     assert mock_complete_run.call_count == 2
 
-    mock_run_live_sales.assert_called_once()
+    mock_run_live_simulation.assert_called_once()
 
     conn.close.assert_called_once()
 
@@ -421,7 +421,7 @@ def test_partial_day_is_not_included_in_historical_checkpoint_range(
     "synthetic_database.simulation.runtime.get_annual_inflation"
 )
 @patch(
-    "synthetic_database.simulation.runtime.run_live_sales"
+    "synthetic_database.simulation.runtime.run_live_simulation"
 )
 @patch(
     "synthetic_database.simulation.runtime.simulate_day"
@@ -456,7 +456,7 @@ def test_historical_live_resumes_after_partial_checkpoint(
     mock_load_config,
     mock_get_connection,
     mock_simulate_day,
-    mock_run_live_sales,
+    mock_run_live_simulation,
     mock_get_annual_inflation,
     mock_last_partial,
     mock_update_partial,
@@ -526,6 +526,6 @@ def test_historical_live_resumes_after_partial_checkpoint(
         run_id=10,
     )
 
-    mock_run_live_sales.assert_called_once()
+    mock_run_live_simulation.assert_called_once()
 
     conn.close.assert_called_once()

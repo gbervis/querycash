@@ -10,7 +10,7 @@ from synthetic_database.simulation.live_runner import (
     schedule_initial_returns,
     schedule_initial_sales,
     schedule_next_customer_registration,
-    run_live_sales,
+    run_live_simulation,
 )
 from synthetic_database.simulation.live_scheduler import (
     LiveEventQueue,
@@ -240,7 +240,7 @@ def test_live_runner_processes_customer_event() -> None:
             "synthetic_database.simulation.live_runner.sleep",
         ),
     ):
-        run_live_sales(
+        run_live_simulation(
             conn=conn,
             scale="medium",
             random_seed=42,
@@ -413,7 +413,7 @@ def test_live_runner_processes_return_event() -> None:
             "synthetic_database.simulation.live_runner.sleep",
         ),
     ):
-        run_live_sales(
+        run_live_simulation(
             conn=conn,
             scale="medium",
             random_seed=42,
@@ -488,7 +488,7 @@ def test_live_runner_handles_return_without_candidates() -> None:
             "synthetic_database.simulation.live_runner.sleep",
         ),
     ):
-        run_live_sales(
+        run_live_simulation(
             conn=conn,
             scale="medium",
             random_seed=42,

@@ -210,7 +210,7 @@ def schedule_initial_returns(
             queue.push(event)
 
 
-def run_live_sales(
+def run_live_simulation(
     conn: psycopg.Connection,
     scale: str,
     random_seed: int,

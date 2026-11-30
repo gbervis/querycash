@@ -5,7 +5,7 @@ import random
 
 from synthetic_database.db import get_connection
 from synthetic_database.simulation.live_runner import (
-    run_live_sales,
+    run_live_simulation,
 )
 from synthetic_database.simulation.runner import (
     get_daily_seed,
@@ -43,7 +43,7 @@ def run_simulation() -> None:
     try:
         # Pure live mode starts immediately from wall-clock time.
         if config.mode == "live":
-            run_live_sales(
+            run_live_simulation(
                 conn=conn,
                 scale=config.scale,
                 random_seed=config.random_seed,
@@ -334,7 +334,7 @@ def run_simulation() -> None:
             print()
             print("Switching to live simulation...")
 
-            run_live_sales(
+            run_live_simulation(
                 conn=conn,
                 scale=config.scale,
                 random_seed=config.random_seed,
