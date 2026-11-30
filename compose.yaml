@@ -230,6 +230,25 @@ services:
       - python
       - scripts/run_simulation.py
 
+  unit-test:
+    profiles:
+      - test
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        INSTALL_DEV: "true"
+
+    volumes:
+      - ./src:/app/src
+      - ./tests:/app/tests
+
+    command:
+      - pytest
+      - tests/unit
+      - -v
+
   test:
     profiles:
       - test

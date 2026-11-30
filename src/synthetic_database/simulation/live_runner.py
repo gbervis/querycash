@@ -6,6 +6,9 @@ from time import sleep
 
 import psycopg
 
+from synthetic_database.simulation.customers import (
+    simulate_customer_registration,
+)
 from synthetic_database.simulation.live_scheduler import (
     LiveEventQueue,
     get_next_sales_window,
@@ -18,6 +21,13 @@ from synthetic_database.simulation.sales import (
     load_sales_context,
     simulate_sale,
 )
+
+
+LIVE_CUSTOMER_REGISTRATION_RATES = {
+    "small": 2.0,
+    "medium": 5.0,
+    "large": 10.0,
+}
 
 
 def load_live_stores(
@@ -102,13 +112,51 @@ def wait_for_next_sales_window(
     return next_datetime
 
 
+def get_live_customer_registration_rate(
+    scale: str,
+) -> float:
+    """Return the hourly customer registration rate."""
+
+    try:
+        return LIVE_CUSTOMER_REGISTRATION_RATES[scale]
+    except KeyError as exc:
+        raise ValueError(
+            f"Unsupported simulation scale: {scale}"
+        ) from exc
+
+
+def schedule_next_customer_registration(
+    queue: LiveEventQueue,
+    current_datetime: datetime,
+    scale: str,
+    live_profile: str,
+    rng: random.Random,
+) -> None:
+    """Schedule the next live customer registration."""
+
+    rate = get_live_customer_registration_rate(scale)
+
+    event = schedule_next_event(
+        event_type="customer",
+        current_datetime=current_datetime,
+        events_per_hour=rate,
+        rng=rng,
+    )
+
+    if (
+        live_profile == "continuous"
+        or is_valid_sales_datetime(event.scheduled_at)
+    ):
+        queue.push(event)
+
+
 def run_live_sales(
     conn: psycopg.Connection,
     scale: str,
     random_seed: int,
     live_profile: str,
 ) -> None:
-    """Generate sales continuously according to wall-clock time."""
+    """Generate live business events according to wall-clock time."""
 
     rng = random.Random(random_seed)
     queue = LiveEventQueue()
@@ -137,36 +185,37 @@ def run_live_sales(
         rng=rng,
     )
 
+    schedule_next_customer_registration(
+        queue=queue,
+        current_datetime=current_datetime,
+        scale=scale,
+        live_profile=live_profile,
+        rng=rng,
+    )
+
     try:
         while True:
             if len(queue) == 0:
                 current_datetime = datetime.now()
-            
-                if (
-                    live_profile == "realistic"
-                    and is_valid_sales_datetime(current_datetime)
-                ):
-                    sleep(60)
-                    continue
-            
+
                 if live_profile == "realistic":
                     current_datetime = wait_for_next_sales_window(
                         current_datetime
                     )
-            
+
                 stores = load_live_stores(
                     conn=conn,
                     current_datetime=current_datetime,
                 )
-            
+
                 store_formats = dict(stores)
-            
+
                 sales_context = load_sales_context(
                     conn=conn,
                     simulation_date=current_datetime,
                     store_ids=list(store_formats),
                 )
-            
+
                 schedule_initial_sales(
                     queue=queue,
                     stores=stores,
@@ -175,9 +224,17 @@ def run_live_sales(
                     live_profile=live_profile,
                     rng=rng,
                 )
-            
+
+                schedule_next_customer_registration(
+                    queue=queue,
+                    current_datetime=current_datetime,
+                    scale=scale,
+                    live_profile=live_profile,
+                    rng=rng,
+                )
+
                 continue
-        
+
             event = queue.pop()
 
             wait_seconds = max(
@@ -189,6 +246,25 @@ def run_live_sales(
             )
 
             sleep(wait_seconds)
+
+            if event.event_type == "customer":
+                simulate_customer_registration(
+                    conn=conn,
+                    effective_datetime=event.scheduled_at,
+                    rng=rng,
+                )
+
+                conn.commit()
+
+                schedule_next_customer_registration(
+                    queue=queue,
+                    current_datetime=datetime.now(),
+                    scale=scale,
+                    live_profile=live_profile,
+                    rng=rng,
+                )
+
+                continue
 
             if event.event_type != "sale":
                 continue
@@ -223,13 +299,15 @@ def run_live_sales(
                     rng=rng,
                     store_id=event.store_id,
                 )
-            
+
                 if (
                     live_profile == "continuous"
-                    or is_valid_sales_datetime(next_event.scheduled_at)
+                    or is_valid_sales_datetime(
+                        next_event.scheduled_at
+                    )
                 ):
                     queue.push(next_event)
 
     except KeyboardInterrupt:
         print()
-        print("Live sales simulation stopped.")
+        print("Live simulation stopped.")
