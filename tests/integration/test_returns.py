@@ -1,9 +1,10 @@
 """Integration tests for customer return simulation."""
 
 import random
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from synthetic_database.simulation.returns import (
+    find_live_return_candidates,
     simulate_return,
     simulate_returns_day,
 )
@@ -347,3 +348,54 @@ def test_simulate_return_creates_single_return(
         returns_after = cursor.fetchone()[0]
 
     assert returns_after == returns_before + 1
+
+def test_find_live_return_candidates_returns_recent_eligible_sales(
+    db_connection,
+):
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                s.store_id,
+                MAX(s.sale_datetime)
+            FROM sales AS s
+            GROUP BY s.store_id
+            ORDER BY MAX(s.sale_datetime) DESC
+            LIMIT 1;
+            """
+        )
+
+        store_id, latest_sale_datetime = cursor.fetchone()
+
+    assert latest_sale_datetime is not None
+
+    current_datetime = latest_sale_datetime.replace(
+        microsecond=0
+    ) + timedelta(seconds=1)
+
+    candidates = find_live_return_candidates(
+        conn=db_connection,
+        store_id=store_id,
+        current_datetime=current_datetime,
+        lookback_hours=48,
+    )
+
+    assert candidates
+
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM sales AS s
+            WHERE s.sale_id = ANY(%s)
+              AND s.store_id <> %s;
+            """,
+            (
+                candidates,
+                store_id,
+            ),
+        )
+
+        wrong_store_count = cursor.fetchone()[0]
+
+    assert wrong_store_count == 0
