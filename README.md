@@ -114,9 +114,11 @@ The simulator supports configurable periods and activity scales.
 
 ```yaml
 simulation:
-  start_datetime: 2021-01-04
-  end_datetime: 2021-03-01
+  mode: historical
+  start_datetime: 2021-01-04T00:00:00
+  end_datetime: 2021-03-01T23:59:59
   scale: medium
+  random_seed: 42
 ```
 
 A deterministic random seed makes simulations reproducible.
@@ -142,10 +144,51 @@ Monthly and quarterly lifecycle events add longer-term changes such as pricing r
 
 ---
 
+## Simulation Modes
+
+QueryCash separates complete business lifecycle simulation from lightweight real-time activity generation.
+
+### Historical
+
+`historical` is the complete business simulation mode.
+
+It advances the business chronologically through a configured period and simulates the full set of supported business processes, including sales, returns, procurement, receipts, customer lifecycle events, loyalty evolution, employee changes, store openings, retail prices, supplier costs, and inventory movements.
+
+Historical simulations are deterministic when the same initial state, configuration, and random seed are used.
+
+### Live
+
+`live` is a lightweight real-time event generator designed primarily for Data Engineering experiments.
+
+Instead of reproducing the complete business lifecycle, it continuously creates operational activity according to wall-clock time:
+
+- sales;
+- customer registrations with automatic Bronze loyalty card creation;
+- customer returns.
+
+This makes the operational PostgreSQL database behave like an active source system for experiments involving CDC, incremental pipelines, streaming, observability, and other Data Engineering workflows.
+
+Live mode supports two activity profiles:
+
+- **`realistic`** — activity follows the simulated business calendar, store opening hours, and time-dependent sales patterns;
+- **`continuous`** — activity continues regardless of real-world opening hours, making it suitable for development and laboratory environments where a steady stream of new data is desirable.
+
+Live mode intentionally does not reproduce every lifecycle process available in historical simulation. Procurement and goods receipts are not simulated in real time, and live mode does not guarantee inventory replenishment. As a result, sufficiently long live sessions may eventually produce negative inventory levels. This is a known limitation of the lightweight live simulation scope rather than a representation of normal business behavior.
+
+### Historical + Live
+
+`historical_live` combines both approaches.
+
+QueryCash first simulates the business historically up to the current wall-clock time and then transitions into live event generation.
+
+This makes it possible to start with an operational database containing meaningful business history and immediately continue generating new activity in real time.
+
+---
+
 ## Project Architecture
 
 ```text
-synthetic-database/
+querycash/
 │
 ├── config/                 # Simulation configuration
 ├── data/                   # Raw source data
@@ -164,7 +207,9 @@ synthetic-database/
 │       └── simulation/     # Business simulation engine
 │
 └── tests/
-    └── integration/        # PostgreSQL integration tests
+    ├── unit/               # Fast isolated simulation tests
+    ├── integration/        # PostgreSQL integration tests
+    └── performance/        # Performance and benchmark tests
 ```
 
 ---
@@ -186,7 +231,7 @@ A local PostgreSQL or Python installation is not required when running QueryCash
 
 ```bash
 git clone https://github.com/gbervis/querycash.git
-cd synthetic-database
+cd querycash
 ```
 
 ### 2. Configure the environment
@@ -223,11 +268,23 @@ For example:
 
 ```yaml
 simulation:
+  mode: historical
   start_datetime: 2021-01-03T00:00:00
   end_datetime: 2021-01-20T23:59:59
   scale: small
   random_seed: 42
+  live_profile: realistic
 ```
+`mode` can be set to:
+
+- `historical` — simulate business activity through a configured historical period;
+- `live` — generate lightweight business activity in real time;
+- `historical_live` — simulate historical activity up to the present and then continue in live mode.
+
+`live_profile` controls real-time activity when live simulation is active:
+
+- `realistic` respects business hours and temporal activity patterns;
+- `continuous` keeps generating activity independently of business hours.
 
 Both `start_datetime` and `end_datetime` are inclusive. QueryCash is designed to simulate business activity from January 3, 2021 onward. The simulation may start on any later date, but dates before January 3, 2021 are outside the supported simulation period and correct behavior is not guaranteed. Once a persistent business has been initialized, `start_datetime` should be treated as the beginning of its timeline; to extend an existing simulation, move `end_datetime` forward rather than changing the start date. 
 
@@ -248,7 +305,7 @@ On the first run, QueryCash automatically:
 3. creates database roles, permissions, schema, and functions;
 4. downloads the required product dataset;
 5. generates the initial business state;
-6. simulates business activity through the configured end date.
+6. runs the configured simulation mode.
 
 Depending on the configured simulation period and scale, the initial run may take some time.
 
@@ -274,15 +331,24 @@ Starting it again preserves the existing database and resumes simulation from th
 docker compose up -d
 ```
 
-### 6. Run the integration tests
+### 6. Run the tests
 
-Integration tests run in their own Docker profile and use the same PostgreSQL environment and generated technical credentials:
+The complete test suite runs against an isolated PostgreSQL test environment:
 
 ```bash
-docker compose --profile test run --rm test
+docker compose --profile test run --rm --build test
 ```
 
-The test environment is opt-in and is not executed during a normal `docker compose up`.
+Fast isolated unit tests can be executed separately without starting the PostgreSQL test environment:
+
+```bash
+docker compose --profile test run --rm unit-test
+```
+Tests that depend on the database configuration are covered by the complete test environment above.
+
+The test environments are opt-in and are not executed during a normal `docker compose up`.
+
+---
 
 ### Resetting QueryCash
 
@@ -338,9 +404,11 @@ They are documented in:
 
 ## 🚧 Project Status
 
-**QueryCash currently provides a reproducible PostgreSQL environment, relational database, and persistent business lifecycle simulator.**
+**QueryCash currently provides a reproducible PostgreSQL operational environment with a complete historical business lifecycle simulator and a lightweight real-time activity generator.**
 
-The project is under active development and is being expanded progressively as a Data Engineering learning environment.
+Historical simulation models the evolution of the business across configurable periods, while live simulation can continuously generate sales, customer registrations, loyalty cards, and returns for Data Engineering experiments.
+
+The operational database and simulation engine are now mature enough to act as the source system for the next stages of the project, including ETL, data warehousing, CDC, data quality, observability, and distributed data processing.
 
 ---
 
